@@ -14,6 +14,7 @@ import android.text.Spanned
 import android.text.style.StrikethroughSpan
 import android.view.View
 import android.widget.RemoteViews
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTaskDayOrder
 import io.github.drahmedabdulrahman10_alt.nabda.MainActivity
 import io.github.drahmedabdulrahman10_alt.nabda.R
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
@@ -96,7 +97,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
             val tasks = RepositoryModule.provideNabdaRepository(context)
                 .observeTasks(LOCAL_USER_ID).first()
                 .filter { it.dayId == todayId }
-                .sortedBy { it.sortKey }
+                .sortedWith(DailyTaskDayOrder)
             val remaining = tasks.filterNot { it.isCompleted }
             val done = tasks.size - remaining.size
             // Unfinished first, then finished, so the rows that matter are never pushed out.

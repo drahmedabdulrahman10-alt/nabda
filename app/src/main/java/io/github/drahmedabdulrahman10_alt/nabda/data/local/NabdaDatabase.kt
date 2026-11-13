@@ -15,7 +15,7 @@ import org.json.JSONObject
  * The on-device database. Column order in each table is the order the repository reads them in,
  * so new columns must be appended at the end.
  */
-class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", null, 4) {
+class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", null, 5) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
@@ -25,7 +25,8 @@ class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", nu
         db.execSQL(
             "CREATE TABLE tasks (id TEXT PRIMARY KEY, day_id TEXT NOT NULL, title TEXT NOT NULL, " +
                 "priority TEXT NOT NULL, done INTEGER NOT NULL, moved_from TEXT, " +
-                "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, $REMIND_COLUMN, $ORDER_COLUMN)"
+                "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, $REMIND_COLUMN, $ORDER_COLUMN, " +
+                "goal_id TEXT, milestone_id TEXT, $POMO_PLANNED_COLUMN, $POMO_DONE_COLUMN)"
         )
         db.execSQL(
             "CREATE TABLE fixed_tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, ord INTEGER NOT NULL, " +
@@ -50,7 +51,7 @@ class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", nu
         db.execSQL(
             "CREATE TABLE goals (id TEXT PRIMARY KEY, title TEXT NOT NULL, description TEXT, " +
                 "timeframe TEXT NOT NULL, period_label TEXT NOT NULL, completed INTEGER NOT NULL, " +
-                "progress INTEGER NOT NULL, milestones TEXT NOT NULL, created_at INTEGER NOT NULL)"
+                "progress INTEGER NOT NULL, milestones TEXT NOT NULL, created_at INTEGER NOT NULL, focus_week TEXT)"
         )
         db.execSQL("CREATE TABLE week_reflections (week_id TEXT PRIMARY KEY, reflection TEXT NOT NULL)")
         db.execSQL("CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT NOT NULL)")
@@ -67,12 +68,22 @@ class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", nu
             db.execSQL("ALTER TABLE tasks ADD COLUMN $ORDER_COLUMN")
             db.execSQL("UPDATE tasks SET ord = created_at")
         }
+        // v5: a task can come from a goal step, tasks count focus sessions, and a goal can be this week's focus.
+        if (oldVersion < 5) {
+            db.execSQL("ALTER TABLE tasks ADD COLUMN goal_id TEXT")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN milestone_id TEXT")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN $POMO_PLANNED_COLUMN")
+            db.execSQL("ALTER TABLE tasks ADD COLUMN $POMO_DONE_COLUMN")
+            db.execSQL("ALTER TABLE goals ADD COLUMN focus_week TEXT")
+        }
     }
 
     private companion object {
         const val WEEK_DAYS_COLUMN = "week_days INTEGER NOT NULL DEFAULT ${FixedTask.EVERY_DAY}"
         const val REMIND_COLUMN = "remind_minute INTEGER"
         const val ORDER_COLUMN = "ord INTEGER NOT NULL DEFAULT 0"
+        const val POMO_PLANNED_COLUMN = "pomo_planned INTEGER NOT NULL DEFAULT 0"
+        const val POMO_DONE_COLUMN = "pomo_done INTEGER NOT NULL DEFAULT 0"
     }
 
     private fun seedDefaults(db: SQLiteDatabase) {

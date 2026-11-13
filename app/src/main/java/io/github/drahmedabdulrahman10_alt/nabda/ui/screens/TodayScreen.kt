@@ -1,6 +1,12 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import android.app.TimePickerDialog
+import androidx.compose.material.icons.filled.Timer
+import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
+import androidx.compose.material.icons.filled.Event
+import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import java.util.Date
+import android.app.DatePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
@@ -185,6 +191,8 @@ fun TodayScreen(
         notifier.show("تم ترحيل المهمة لليوم التالي") { viewModel.restoreTask(task) }
     }
 
+    val focusState by FocusTimer.state.collectAsStateWithLifecycle()
+
     Column(modifier = modifier.fillMaxSize()) {
         val savedIds = data.tasks.map { it.id }
         LaunchedEffect(savedIds, draggedTaskId) {
@@ -202,6 +210,11 @@ fun TodayScreen(
         ) {
             item(key = "header") {
                 DayHeader(data = data, onJumpToToday = viewModel::selectToday)
+            }
+            focusState?.let { running ->
+                item(key = "focus_running") {
+                    FocusBanner(running)
+                }
             }
             item(key = "strip") {
                 WeekStrip(
@@ -297,7 +310,11 @@ fun TodayScreen(
                                         ?: return@detectDragGesturesAfterLongPress
                                     val center = (current.offset + dragOffset + current.size / 2f).toInt()
                                     val target = items.firstOrNull {
-                                        it.key != task.id && it.key in order && center in it.offset until it.offset + it.size
+                                        it.key != task.id && it.key in order && center in it.offset until it.offset + it.size &&
+                                            // Tasks only move among those of the same importance.
+                                            tasksById[it.key]?.let { other ->
+                                                other.isCompleted == task.isCompleted && other.priorityEnum == task.priorityEnum
+                                            } == true
                                     }
                                     if (target != null) {
                                         val from = order.indexOf(task.id)
@@ -352,6 +369,15 @@ fun TodayScreen(
             onPostpone = {
                 editingTask = null
                 postponeWithUndo(task)
+            },
+            onFocus = {
+                editingTask = null
+                FocusTimer.openScreen(task.id)
+            },
+            onMoveTo = { date ->
+                editingTask = null
+                viewModel.moveTaskToDate(task, date)
+                notifier.show("تم نقل المهمة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}") { viewModel.restoreTask(task) }
             },
             onDelete = {
                 editingTask = null
@@ -760,19 +786,29 @@ private fun TaskRow(
                         )
                     }
                 }
-                Text(
-                    text = task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (task.isCompleted) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
-                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null,
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .padding(vertical = 8.dp)
-                )
+                ) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (task.isCompleted) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
+                        textDecoration = if (task.isCompleted) TextDecoration.LineThrough else null
+                    )
+                    if (task.pomodoroPlanned > 0 || task.pomodoroDone > 0) {
+                        Text(
+                            text = "⏱ ${task.pomodoroDone} من ${maxOf(task.pomodoroPlanned, task.pomodoroDone)} جلسات",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
                 val reminder = task.reminderMinuteOfDay
                 if (!task.isCompleted && reminder != null) {
                     Spacer(Modifier.width(8.dp))
@@ -971,6 +1007,8 @@ internal fun TaskEditSheet(
     onDismiss: () -> Unit,
     onSave: (String, TaskPriority, Int?) -> Unit,
     onPostpone: () -> Unit,
+    onMoveTo: (Date) -> Unit,
+    onFocus: () -> Unit,
     onDelete: () -> Unit
 ) {
     var title by remember(task.id) { mutableStateOf(task.title) }
@@ -987,7 +1025,10 @@ internal fun TaskEditSheet(
             DateFormat.is24HourFormat(context)
         ).show()
     }
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1048,15 +1089,43 @@ internal fun TaskEditSheet(
                 }
             }
             Spacer(Modifier.height(16.dp))
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            androidx.compose.material3.FilledTonalButton(onClick = onFocus, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Timer, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (task.pomodoroDone > 0) "جلسة تركيز (أنجزت ${task.pomodoroDone})" else "ابدأ جلسة تركيز"
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onPostpone) {
                     Icon(Icons.Default.Redo, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("لليوم التالي")
                 }
+                OutlinedButton(onClick = {
+                    val start = Calendar.getInstance().apply {
+                        time = ArabicCalendarUtils.dateFromDayId(task.dayId) ?: Date()
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                    DatePickerDialog(
+                        context,
+                        { _, y, m, d -> onMoveTo(Calendar.getInstance().apply { set(y, m, d, 0, 0, 0) }.time) },
+                        start.get(Calendar.YEAR),
+                        start.get(Calendar.MONTH),
+                        start.get(Calendar.DAY_OF_MONTH)
+                    ).show()
+                }) {
+                    Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("يوم آخر…")
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 TextButton(onClick = onDelete) {
                     Text("حذف", color = MaterialTheme.colorScheme.error)
                 }
@@ -1066,6 +1135,50 @@ internal fun TaskEditSheet(
                     enabled = title.isNotBlank()
                 ) { Text("حفظ") }
             }
+        }
+    }
+}
+
+/** Shown on "اليوم" while a focus session runs; tapping it returns to the timer. */
+@Composable
+private fun FocusBanner(state: io.github.drahmedabdulrahman10_alt.nabda.focus.FocusState) {
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(state) {
+        while (true) {
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(1000)
+        }
+    }
+    val remaining = state.remaining(now)
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer,
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
+            .clickable { FocusTimer.openScreen(null) }
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Default.Timer, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = state.title,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                maxLines = 1,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = when {
+                    state.phase == io.github.drahmedabdulrahman10_alt.nabda.focus.FocusPhase.READY -> "الراحة انتهت"
+                    else -> "%d:%02d".format(Locale.US, remaining / 60_000, (remaining / 1000) % 60) +
+                        if (state.isPaused) " • متوقف" else ""
+                },
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
         }
     }
 }

@@ -33,3 +33,7 @@ fun daysLabel(days: Int): String = when {
     days in 3..10 -> "$days أيام"
     else -> "$days يومًا"
 }
+
+/** Order of a day's tasks: open before done, then "مهمة" / "عادية" / "لاحقًا", then the user's own order. */
+val DailyTaskDayOrder: Comparator<DailyTask> =
+    compareBy<DailyTask>({ it.isCompleted }, { it.priorityEnum.sortOrder }, { it.sortKey })

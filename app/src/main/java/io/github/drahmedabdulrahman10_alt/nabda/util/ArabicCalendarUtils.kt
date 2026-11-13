@@ -230,6 +230,13 @@ object ArabicCalendarUtils {
         return "$dayName، $dayOfMonth $monthName $year"
     }
 
+    /** Day and month only, e.g. "16 نوفمبر". */
+    fun formatShortArabic(date: Date): String {
+        val cal = Calendar.getInstance()
+        cal.time = date
+        return "${cal.get(Calendar.DAY_OF_MONTH)} ${gregorianMonths[cal.get(Calendar.MONTH)]}"
+    }
+
     /**
      * Returns only the Arabic weekday name, e.g. "السبت".
      */

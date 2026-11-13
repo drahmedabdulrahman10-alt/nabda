@@ -121,6 +121,11 @@ interface NabdaRepository {
     suspend fun toggleGoalMilestone(goal: Goal, milestoneId: String): Result<Unit>
     suspend fun updateGoalProgress(goal: Goal, newProgress: Int): Result<Unit>
     suspend fun deleteGoal(goalId: String): Result<Unit>
+
+    /** Puts a goal step on a day as a task linked to it (or moves the step's open task there). */
+    suspend fun sendMilestoneToDay(goal: Goal, milestoneId: String, date: Date): Result<String>
+    suspend fun setGoalFocusWeek(goal: Goal, weekId: String?): Result<Unit>
+    suspend fun updateTaskPomodoro(taskId: String, planned: Int, done: Int): Result<Unit>
 }
 
 /**
@@ -166,7 +171,11 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 createdAt = Timestamp(c.getLong(6)),
                 updatedAt = Timestamp(c.getLong(7)),
                 reminderMinuteOfDay = if (c.isNull(8)) null else c.getInt(8),
-                order = c.getLong(9)
+                order = c.getLong(9),
+                goalId = c.getStringOrNull(10),
+                milestoneId = c.getStringOrNull(11),
+                pomodoroPlanned = c.getInt(12),
+                pomodoroDone = c.getInt(13)
             )
         }
         fixedTasks.value = db.queryAll("fixed_tasks") { c ->
@@ -235,7 +244,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 progress = c.getInt(6),
                 milestones = milestonesFromJson(c.getString(7)),
                 createdAt = Timestamp(c.getLong(8)),
-                userId = LOCAL_USER_ID
+                userId = LOCAL_USER_ID,
+                focusWeekId = c.getStringOrNull(9)
             )
         }
         reflections.value = db.queryAll("week_reflections") { c -> c.getString(0) to c.getString(1) }.toMap()
@@ -468,6 +478,10 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         put("updated_at", updatedAt?.millis ?: System.currentTimeMillis())
         put("remind_minute", reminderMinuteOfDay)
         put("ord", if (order != 0L) order else createdAt?.millis ?: System.currentTimeMillis())
+        put("goal_id", goalId)
+        put("milestone_id", milestoneId)
+        put("pomo_planned", pomodoroPlanned.coerceIn(0, 20))
+        put("pomo_done", pomodoroDone.coerceIn(0, 99))
     }
 
     override suspend fun createTask(
@@ -514,10 +528,22 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         }
     }
 
-    override suspend fun toggleTaskCompleted(taskId: String, isCompleted: Boolean): Result<Unit> =
-        updateTask(taskId, ContentValues().apply { put("done", if (isCompleted) 1 else 0) }) {
+    override suspend fun toggleTaskCompleted(taskId: String, isCompleted: Boolean): Result<Unit> {
+        val result = updateTask(taskId, ContentValues().apply { put("done", if (isCompleted) 1 else 0) }) {
             it.copy(isCompleted = isCompleted)
         }
+        // A task sent from a goal step ticks (or unticks) that step.
+        val task = tasks.value.orEmpty().firstOrNull { it.id == taskId }
+        val goal = task?.goalId?.let { id -> goals.value.orEmpty().firstOrNull { it.id == id } }
+        if (result.isSuccess && goal != null && task.milestoneId != null) {
+            saveGoal(
+                goal.copy(milestones = goal.milestones.map {
+                    if (it.id == task.milestoneId) it.copy(isDone = isCompleted) else it
+                })
+            )
+        }
+        return result
+    }
 
     override suspend fun updateTaskDetails(
         taskId: String,
@@ -909,6 +935,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         put("progress", effectiveProgress())
         put("milestones", milestonesToJson(milestones))
         put("created_at", createdAt?.millis ?: System.currentTimeMillis())
+        put("focus_week", focusWeekId)
     }
 
     private fun normalizeMilestones(milestones: List<GoalMilestone>): List<GoalMilestone> =
@@ -969,12 +996,63 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         )
     }
 
-    override suspend fun toggleGoalMilestone(goal: Goal, milestoneId: String): Result<Unit> =
-        saveGoal(
+    override suspend fun toggleGoalMilestone(goal: Goal, milestoneId: String): Result<Unit> {
+        val nowDone = goal.milestones.firstOrNull { it.id == milestoneId }?.isDone?.not() ?: return Result.success(Unit)
+        val result = saveGoal(
             goal.copy(
-                milestones = goal.milestones.map { if (it.id == milestoneId) it.copy(isDone = !it.isDone) else it }
+                milestones = goal.milestones.map { if (it.id == milestoneId) it.copy(isDone = nowDone) else it }
             )
         )
+        // Keep the step's task (if it was sent to a day) in step with the step itself.
+        tasks.value.orEmpty()
+            .filter { it.goalId == goal.id && it.milestoneId == milestoneId && it.isCompleted != nowDone }
+            .forEach { linked ->
+                updateTask(linked.id, ContentValues().apply { put("done", if (nowDone) 1 else 0) }) {
+                    it.copy(isCompleted = nowDone)
+                }
+            }
+        return result
+    }
+
+    override suspend fun sendMilestoneToDay(goal: Goal, milestoneId: String, date: Date): Result<String> {
+        val milestone = goal.milestones.firstOrNull { it.id == milestoneId }
+            ?: return Result.failure(IllegalArgumentException("الخطوة غير موجودة"))
+        val dayId = ensureDateInitialized(date).getOrElse { return Result.failure(it) }
+        val existing = tasks.value.orEmpty()
+            .firstOrNull { it.goalId == goal.id && it.milestoneId == milestoneId && !it.isCompleted }
+        if (existing != null) {
+            return if (existing.dayId == dayId) Result.success(existing.id)
+            else moveTaskToDay(existing.id, dayId, existing.dayId).map { existing.id }
+        }
+        val now = Timestamp.now()
+        val task = DailyTask(
+            id = newId("tsk"),
+            dayId = dayId,
+            title = milestone.title.trim().take(300),
+            priority = TaskPriority.MEDIUM.name,
+            userId = LOCAL_USER_ID,
+            createdAt = now,
+            updatedAt = now,
+            goalId = goal.id,
+            milestoneId = milestoneId
+        )
+        return write { db -> db.insertOrThrow("tasks", null, task.toValues()) }.map {
+            tasks.update { it.orEmpty() + task }
+            task.id
+        }
+    }
+
+    override suspend fun setGoalFocusWeek(goal: Goal, weekId: String?): Result<Unit> =
+        saveGoal(goal.copy(focusWeekId = weekId))
+
+    override suspend fun updateTaskPomodoro(taskId: String, planned: Int, done: Int): Result<Unit> =
+        updateTask(
+            taskId,
+            ContentValues().apply {
+                put("pomo_planned", planned.coerceIn(0, 20))
+                put("pomo_done", done.coerceIn(0, 99))
+            }
+        ) { it.copy(pomodoroPlanned = planned.coerceIn(0, 20), pomodoroDone = done.coerceIn(0, 99)) }
 
     override suspend fun updateGoalProgress(goal: Goal, newProgress: Int): Result<Unit> {
         val clamped = newProgress.coerceIn(0, 100)

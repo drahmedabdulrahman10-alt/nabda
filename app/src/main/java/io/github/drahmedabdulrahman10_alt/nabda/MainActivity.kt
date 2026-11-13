@@ -87,6 +87,9 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.GoalsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.QuotesScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.SettingsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TodayScreen
+import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusScreen
+import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
+import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.WeekGoalsSection
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TaskEditSheet
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.BulkScheduleImportDialog
@@ -132,12 +135,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        FocusTimer.load(this)
         if (savedInstanceState == null && intent?.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
+        if (intent?.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false) == true) FocusTimer.openScreen(null)
         setContent { NabdaApp(quickAddRequest) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        if (intent.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false)) FocusTimer.openScreen(null)
         if (intent.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
     }
 }
@@ -341,6 +347,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                     }
                 }
             }
+            FocusOverlay(repository)
         }
     }
 }
@@ -361,6 +368,9 @@ private fun CalendarDestination(
 
     var reflectionWeekStart by remember { mutableStateOf<Date?>(null) }
     var openTask by remember { mutableStateOf<DailyTask?>(null) }
+    val goalsViewModel = nabdaViewModel { GoalsViewModel(it, LOCAL_USER_ID) }
+    val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
+    val goalsData = (goalsState as? UiState.Success)?.data
     val notifier = LocalNotifier.current
 
     InteractiveCalendarView(
@@ -372,8 +382,18 @@ private fun CalendarDestination(
         onOpenTask = { openTask = it },
         weekFooter = { weekStart ->
             val note = data.reflectionFor(weekStart)
-            TextButton(onClick = { reflectionWeekStart = weekStart }) {
-                Text(if (note.isBlank()) "أضف تأملات الأسبوع" else "تأملات الأسبوع: $note", maxLines = 2)
+            Column {
+                goalsData?.let { goals ->
+                    WeekGoalsSection(
+                        weekId = ArabicCalendarUtils.buildWeekId(LOCAL_USER_ID, weekStart),
+                        data = goals,
+                        viewModel = goalsViewModel,
+                        modifier = Modifier.padding(top = 8.dp)
+                    )
+                }
+                TextButton(onClick = { reflectionWeekStart = weekStart }) {
+                    Text(if (note.isBlank()) "أضف تأملات الأسبوع" else "تأملات الأسبوع: $note", maxLines = 2)
+                }
             }
         },
         modifier = modifier
@@ -391,6 +411,15 @@ private fun CalendarDestination(
                 openTask = null
                 dailyViewModel.moveTaskToNextDay(task)
                 notifier.show("تم ترحيل المهمة لليوم التالي") { dailyViewModel.restoreTask(task) }
+            },
+            onFocus = {
+                openTask = null
+                FocusTimer.openScreen(task.id)
+            },
+            onMoveTo = { date ->
+                openTask = null
+                dailyViewModel.moveTaskToDate(task, date)
+                notifier.show("تم نقل المهمة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}") { dailyViewModel.restoreTask(task) }
             },
             onDelete = {
                 openTask = null
@@ -505,4 +534,17 @@ private fun AskForNotificationPermissionOnce() {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+}
+
+/** The focus timer screen, drawn over everything while it is open. */
+@Composable
+private fun FocusOverlay(repository: io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository) {
+    val open by FocusTimer.screenOpen.collectAsStateWithLifecycle()
+    if (!open) return
+    val taskId by FocusTimer.screenTaskId.collectAsStateWithLifecycle()
+    val tasks by remember { repository.observeTasks(LOCAL_USER_ID) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    FocusScreen(
+        task = tasks.firstOrNull { it.id == taskId },
+        onClose = { FocusTimer.screenOpen.value = false }
+    )
 }

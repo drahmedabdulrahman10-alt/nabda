@@ -86,13 +86,22 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.GoalsScreenData
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.GoalsViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
 import java.util.UUID
-
-private enum class GoalFilterTab(val labelAr: String, val timeframe: GoalTimeframe?) {
-    ALL("الكل", null),
-    MONTHLY("أهداف الشهر", GoalTimeframe.MONTHLY),
-    QUARTERLY("أهداف فترة", GoalTimeframe.QUARTERLY),
-    YEARLY("أهداف السنة", GoalTimeframe.YEARLY)
-}
+import java.util.Date
+import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material.icons.filled.Event
+import androidx.compose.material.icons.filled.EventAvailable
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
 
 @Composable
 fun GoalsScreen(
@@ -105,9 +114,12 @@ fun GoalsScreen(
 ) {
     val notifier = io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier.current
 
-    var selectedTab by remember { mutableStateOf(GoalFilterTab.ALL) }
     var showAddOrEditDialog by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<Goal?>(null) }
+    var sendingStep by remember { mutableStateOf<Pair<Goal, GoalMilestone>?>(null) }
+    // Period groups the user closed, and goals the user opened.
+    val closedGroups = remember { mutableStateListOf<String>() }
+    val openGoals = remember { mutableStateListOf<String>() }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -132,9 +144,7 @@ fun GoalsScreen(
                         .fillMaxSize()
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                ) { CircularProgressIndicator() }
             }
             is UiState.Error -> {
                 Box(
@@ -144,22 +154,27 @@ fun GoalsScreen(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = uiState.message,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.titleMedium
-                    )
+                    Text(uiState.message, color = MaterialTheme.colorScheme.error)
                 }
             }
             is UiState.Success -> {
                 val data = uiState.data
-                val filteredGoals = remember(data.goals, selectedTab) {
-                    val tf = selectedTab.timeframe
-                    if (tf == null) {
-                        data.goals
-                    } else {
-                        data.goals.filter { it.timeframeEnum == tf }
-                    }
+                // One group per period name; month and year groups first, then other periods.
+                val groups = remember(data.goals) {
+                    data.goals
+                        .groupBy { it.periodLabel.trim() }
+                        .entries
+                        .sortedWith(
+                            compareBy<Map.Entry<String, List<Goal>>>(
+                                { it.value.all { g -> g.effectiveIsCompleted() } },
+                                { e -> e.value.minOf { it.timeframeEnum.sortOrder } }
+                            )
+                        )
+                        .map { (label, goals) ->
+                            label to goals.sortedWith(
+                                compareBy<Goal>({ it.effectiveIsCompleted() }, { it.createdAt?.millis ?: 0L })
+                            )
+                        }
                 }
 
                 LazyColumn(
@@ -168,23 +183,19 @@ fun GoalsScreen(
                         .padding(innerPadding)
                         .testTag("goals_screen_list"),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Status Banner
                     if (!statusBanner.isNullOrBlank()) {
                         item {
                             Surface(
                                 color = MaterialTheme.colorScheme.secondaryContainer,
                                 shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("goals_status_banner")
+                                modifier = Modifier.fillMaxWidth()
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                        .padding(horizontal = 14.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -193,151 +204,83 @@ fun GoalsScreen(
                                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                                         modifier = Modifier.weight(1f)
                                     )
-                                    TextButton(onClick = onClearStatusBanner) {
-                                        Text("إغلاق")
-                                    }
+                                    TextButton(onClick = onClearStatusBanner) { Text("إغلاق") }
                                 }
                             }
                         }
                     }
 
-                    // Strategic Goals Hero Overview Card
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(22.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.primaryContainer
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(18.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "أهدافي",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                                    )
-                                    Text(
-                                        text = "حدّد أهدافك للشهر أو للسنة أو لأي فترة، وقسّمها إلى خطوات صغيرة.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "المنجز: ${data.completedCount} من ${data.totalCount} هدف • متوسط التقدم ${data.averageProgress}%",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                ProgressRing(
-                                    progress = data.averageProgress / 100f,
-                                    percentText = "${data.averageProgress}%",
-                                    size = 64.dp,
-                                    strokeWidth = 6.dp
-                                )
-                            }
-                        }
-                    }
-
-                    // Top filter tabs: all, month, other period, year
-                    item {
-                        LazyRow(
+                        Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("goals_filter_tabs_row"),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            items(GoalFilterTab.entries) { tab ->
-                                val isSelected = selectedTab == tab
-                                FilterChip(
-                                    selected = isSelected,
-                                    onClick = { selectedTab = tab },
-                                    label = {
-                                        Text(
-                                            text = tab.labelAr,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
-                                        )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("أهدافي", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = if (data.totalCount == 0) {
+                                        "حدّد أهدافك للشهر أو للسنة أو لأي فترة، وقسّمها إلى خطوات صغيرة."
+                                    } else {
+                                        "أنجزت ${data.completedCount} من ${data.totalCount} • متوسط التقدّم ${data.averageProgress}%"
                                     },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primary,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimary
-                                    ),
-                                    modifier = Modifier.testTag("goal_filter_tab_${tab.name}")
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
+                            ProgressRing(
+                                progress = data.averageProgress / 100f,
+                                percentText = "${data.averageProgress}%",
+                                size = 52.dp,
+                                strokeWidth = 5.dp
+                            )
                         }
                     }
 
-                    // Empty State or Goal Cards
-                    if (filteredGoals.isEmpty()) {
+                    if (groups.isEmpty()) {
                         item {
-                            Card(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 12.dp),
-                                shape = RoundedCornerShape(20.dp),
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(28.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.TrackChanges,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(48.dp)
-                                    )
-                                    Text(
-                                        text = "لا توجد أهداف في هذا التصنيف حالياً",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "اضغط «إضافة هدف جديد» بالأسفل لتحديد هدف وتقسيمه إلى خطوات.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        items(filteredGoals, key = { it.id }) { goal ->
-                            GoalCardItem(
-                                goal = goal,
-                                onToggleGoalCompleted = { viewModel.toggleGoalCompleted(goal) },
-                                onToggleMilestone = { milestoneId ->
-                                    viewModel.toggleGoalMilestone(goal, milestoneId)
-                                },
-                                onAdjustProgress = { nextProgress ->
-                                    viewModel.updateGoalProgress(goal, nextProgress)
-                                },
-                                onEdit = {
-                                    editingGoal = goal
-                                    showAddOrEditDialog = true
-                                },
-                                onDelete = {
-                                    viewModel.deleteGoal(goal.id)
-                                    notifier.show("تم حذف الهدف") { viewModel.updateGoal(goal) }
-                                }
+                            Text(
+                                text = "لا توجد أهداف بعد. اضغط «إضافة هدف جديد» بالأسفل لتحديد هدف وتقسيمه إلى خطوات.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 24.dp)
                             )
+                        }
+                    }
+
+                    items(groups, key = { "group_${it.first}" }) { (label, goals) ->
+                        val open = label !in closedGroups
+                        GoalGroupCard(
+                            label = label,
+                            goals = goals,
+                            open = open,
+                            onToggleOpen = { if (open) closedGroups += label else closedGroups -= label }
+                        ) {
+                            goals.forEach { goal ->
+                                val goalOpen = goal.id in openGoals
+                                GoalRow(
+                                    goal = goal,
+                                    open = goalOpen,
+                                    isWeekFocus = goal.focusWeekId == data.thisWeekId,
+                                    stepDates = data.stepDates,
+                                    onToggleOpen = { if (goalOpen) openGoals -= goal.id else openGoals += goal.id },
+                                    onToggleGoalCompleted = { viewModel.toggleGoalCompleted(goal) },
+                                    onToggleMilestone = { viewModel.toggleGoalMilestone(goal, it) },
+                                    onRenameMilestone = { id, title -> viewModel.renameMilestone(goal, id, title) },
+                                    onSendMilestone = { ms -> sendingStep = goal to ms },
+                                    onAdjustProgress = { viewModel.updateGoalProgress(goal, it) },
+                                    onToggleWeekFocus = { viewModel.toggleFocusThisWeek(goal) },
+                                    onEdit = {
+                                        editingGoal = goal
+                                        showAddOrEditDialog = true
+                                    },
+                                    onDelete = {
+                                        viewModel.deleteGoal(goal.id)
+                                        notifier.show("تم حذف الهدف") { viewModel.updateGoal(goal) }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -345,10 +288,28 @@ fun GoalsScreen(
         }
     }
 
+    sendingStep?.let { (goal, step) ->
+        SendStepToDaySheet(
+            stepTitle = step.title,
+            onDismiss = { sendingStep = null },
+            onPick = { date ->
+                sendingStep = null
+                viewModel.sendMilestoneToDay(goal, step.id, date)
+            }
+        )
+    }
+
     if (showAddOrEditDialog) {
+        val periods = (uiState as? UiState.Success)?.data?.goals
+            ?.filter { it.timeframeEnum == GoalTimeframe.QUARTERLY }
+            ?.map { it.periodLabel.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?.distinct()
+            .orEmpty()
         AddOrEditGoalDialog(
             initialGoal = editingGoal,
-            defaultTimeframe = selectedTab.timeframe ?: GoalTimeframe.MONTHLY,
+            defaultTimeframe = GoalTimeframe.MONTHLY,
+            existingPeriods = periods,
             onDismiss = {
                 showAddOrEditDialog = false
                 editingGoal = null
@@ -383,304 +344,362 @@ fun GoalsScreen(
     }
 }
 
+/** A period ("الإجازة", "نوفمبر 2026") with its goals; tapping the header opens or closes it. */
 @Composable
-private fun GoalCardItem(
+private fun GoalGroupCard(
+    label: String,
+    goals: List<Goal>,
+    open: Boolean,
+    onToggleOpen: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val progress = if (goals.isEmpty()) 0 else goals.sumOf { it.effectiveProgress() } / goals.size
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggleOpen)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Icon(
+                    imageVector = if (open) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null
+                )
+                Text(
+                    text = label.ifBlank { "بدون فترة" },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${goals.size} ${if (goals.size in 3..10) "أهداف" else "هدف"} • $progress%",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            LinearProgressIndicator(
+                progress = { progress / 100f },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp)
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(50)),
+                color = MaterialTheme.colorScheme.primary,
+                trackColor = MaterialTheme.colorScheme.surfaceVariant,
+                strokeCap = StrokeCap.Round
+            )
+            Spacer(Modifier.height(if (open) 4.dp else 12.dp))
+            AnimatedVisibility(visible = open) {
+                Column(modifier = Modifier.fillMaxWidth()) { content() }
+            }
+        }
+    }
+}
+
+/** One goal inside its period: a single line when closed; steps and actions when open. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GoalRow(
     goal: Goal,
+    open: Boolean,
+    isWeekFocus: Boolean,
+    stepDates: Map<String, Date>,
+    onToggleOpen: () -> Unit,
     onToggleGoalCompleted: () -> Unit,
     onToggleMilestone: (String) -> Unit,
+    onRenameMilestone: (String, String) -> Unit,
+    onSendMilestone: (GoalMilestone) -> Unit,
     onAdjustProgress: (Int) -> Unit,
+    onToggleWeekFocus: () -> Unit,
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val effectiveProgress = goal.effectiveProgress()
+    val progress = goal.effectiveProgress()
     val isDone = goal.effectiveIsCompleted()
-    val animatedProgress by animateFloatAsState(
-        targetValue = (effectiveProgress / 100f).coerceIn(0f, 1f),
-        label = "goalProgressAnim"
-    )
-    var isMilestonesExpanded by remember { mutableStateOf(true) }
+    var editingStepId by remember(goal.id) { mutableStateOf<String?>(null) }
 
-    Card(
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("goal_card_${goal.id}"),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDone) {
-                MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f)
-            } else {
-                MaterialTheme.colorScheme.surface
+            .testTag("goal_card_${goal.id}")
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onToggleOpen)
+                .padding(start = 6.dp, end = 14.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onToggleGoalCompleted, modifier = Modifier.testTag("toggle_goal_complete_${goal.id}")) {
+                Icon(
+                    imageVector = if (isDone) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
+                    contentDescription = "إتمام الهدف",
+                    tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                )
             }
-        ),
-        border = BorderStroke(
-            width = 1.dp,
-            color = if (isDone) {
-                MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            Text(
+                text = goal.title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
+                modifier = Modifier.weight(1f)
+            )
+            if (isWeekFocus) {
+                Icon(
+                    Icons.Default.Star,
+                    contentDescription = "تركيز الأسبوع",
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .padding(horizontal = 4.dp)
+                        .size(18.dp)
+                )
             }
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+            Text(
+                text = if (goal.milestones.isEmpty()) "$progress%"
+                else "${goal.milestones.count { it.isDone }} من ${goal.milestones.size}",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        AnimatedVisibility(visible = open) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (!goal.description.isNullOrBlank()) {
+                    Text(
+                        text = goal.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                goal.milestones.forEach { step ->
+                    StepRow(
+                        step = step,
+                        date = stepDates["${goal.id}/${step.id}"],
+                        editing = editingStepId == step.id,
+                        onToggle = { onToggleMilestone(step.id) },
+                        onStartEdit = { editingStepId = step.id },
+                        onFinishEdit = { title ->
+                            editingStepId = null
+                            if (title.isNotBlank() && title.trim() != step.title) onRenameMilestone(step.id, title)
+                        },
+                        onSend = { onSendMilestone(step) }
+                    )
+                }
+                if (goal.milestones.isEmpty()) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { onAdjustProgress((progress - 10).coerceAtLeast(0)) }, enabled = progress > 0) {
+                            Text("−10%")
+                        }
+                        OutlinedButton(onClick = { onAdjustProgress((progress + 10).coerceAtMost(100)) }, enabled = progress < 100) {
+                            Text("+10%")
+                        }
+                    }
+                }
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AssistChip(
+                        onClick = onEdit,
+                        label = { Text("تعديل") },
+                        leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        modifier = Modifier.testTag("edit_goal_${goal.id}")
+                    )
+                    FilterChip(
+                        selected = isWeekFocus,
+                        onClick = onToggleWeekFocus,
+                        label = { Text(if (isWeekFocus) "تركيز هذا الأسبوع" else "ركّز عليه هذا الأسبوع") },
+                        leadingIcon = { Icon(Icons.Default.Star, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                    )
+                    AssistChip(
+                        onClick = onDelete,
+                        label = { Text("حذف", color = MaterialTheme.colorScheme.error) },
+                        modifier = Modifier.testTag("delete_goal_${goal.id}")
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A goal step: tick it, tap its text to edit it in place, or send it to a day. */
+@Composable
+internal fun StepRow(
+    step: GoalMilestone,
+    date: Date?,
+    editing: Boolean,
+    onToggle: () -> Unit,
+    onStartEdit: () -> Unit,
+    onFinishEdit: (String) -> Unit,
+    onSend: () -> Unit
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(10.dp),
+        border = if (editing) BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary) else null,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 2.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Checkbox(checked = step.isDone, onCheckedChange = { onToggle() })
+            if (editing) {
+                var text by remember(step.id) { mutableStateOf(step.title) }
+                val focus = remember { FocusRequester() }
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                BasicTextField(
+                    value = text,
+                    onValueChange = { text = it.take(200) },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { onFinishEdit(text) }),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(vertical = 10.dp)
+                        .focusRequester(focus)
+                )
+                IconButton(onClick = { onFinishEdit(text) }) {
+                    Icon(Icons.Default.Check, contentDescription = "تم")
+                }
+            } else {
+                Text(
+                    text = step.title,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textDecoration = if (step.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                    color = if (step.isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable(onClick = onStartEdit)
+                        .padding(vertical = 10.dp)
+                )
+                if (!step.isDone) {
+                    if (date != null) {
+                        Text(
+                            text = ArabicCalendarUtils.formatShortArabic(date),
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable(onClick = onSend)
+                                .padding(horizontal = 6.dp, vertical = 8.dp)
+                        )
+                    } else {
+                        IconButton(onClick = onSend) {
+                            Icon(
+                                Icons.Default.EventAvailable,
+                                contentDescription = "إرسال الخطوة ليوم",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Picks a day of the coming week (or any date) for a goal step. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SendStepToDaySheet(
+    stepTitle: String,
+    onDismiss: () -> Unit,
+    onPick: (Date) -> Unit
+) {
+    val context = LocalContext.current
+    val days = remember {
+        val cal = java.util.Calendar.getInstance()
+        List(7) {
+            val d = ArabicCalendarUtils.startOfDay(cal.time)
+            cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
+            d
+        }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = androidx.compose.material3.rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .navigationBarsPadding()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // Top Row: Badges + Edit & Delete Actions
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    // Timeframe Badge
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer,
-                        shape = RoundedCornerShape(8.dp)
+            Text("إرسال الخطوة إلى يوم", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text(
+                text = "«$stepTitle» ستظهر مهمةً في اليوم الذي تختاره، وإتمامها يُتمّ الخطوة.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
+                days.forEachIndexed { index, day ->
+                    val cal = java.util.Calendar.getInstance().apply { time = day }
+                    OutlinedCard(
+                        onClick = { onPick(day) },
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = goal.timeframeEnum.labelAr,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-
-                    // Period label badge, e.g. "نوفمبر 2026"
-                    Surface(
-                        color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Text(
-                            text = goal.periodLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onEdit,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .testTag("edit_goal_${goal.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Edit,
-                            contentDescription = "تعديل الهدف",
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                    IconButton(
-                        onClick = onDelete,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .testTag("delete_goal_${goal.id}")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Delete,
-                            contentDescription = "حذف الهدف",
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    }
-                }
-            }
-
-            // Title & Completion Toggle Row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                IconButton(
-                    onClick = onToggleGoalCompleted,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .testTag("toggle_goal_complete_${goal.id}")
-                ) {
-                    Icon(
-                        imageVector = if (isDone) Icons.Default.CheckCircle else Icons.Default.RadioButtonUnchecked,
-                        contentDescription = "تبديل إتمام الهدف",
-                        tint = if (isDone) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                    )
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = goal.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    if (!goal.description.isNullOrBlank()) {
-                        Text(
-                            text = goal.description,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // Progress Bar Row
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = if (goal.milestones.isNotEmpty()) {
-                            val doneMs = goal.milestones.count { it.isDone }
-                            "تقدم الخطوات الفرعية: $doneMs من ${goal.milestones.size}"
-                        } else {
-                            "نسبة الإنجاز"
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = "$effectiveProgress%",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                LinearProgressIndicator(
-                    progress = { animatedProgress },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(9.dp)
-                        .clip(RoundedCornerShape(50)),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    strokeCap = StrokeCap.Round
-                )
-            }
-
-            // Manual progress controls if goal has NO milestones
-            if (goal.milestones.isEmpty()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = { onAdjustProgress((effectiveProgress - 10).coerceAtLeast(0)) },
-                        enabled = effectiveProgress > 0,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("-10%")
-                    }
-                    OutlinedButton(
-                        onClick = { onAdjustProgress((effectiveProgress + 10).coerceAtMost(100)) },
-                        enabled = effectiveProgress < 100,
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text("+10%")
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    FilledTonalButton(
-                        onClick = onToggleGoalCompleted,
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(if (isDone) "إعادة فتح الهدف" else "إتمام ١٠٠٪")
-                    }
-                }
-            } else {
-                // Expandable Sub-Milestones Checklist
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isMilestonesExpanded = !isMilestonesExpanded }
-                        .padding(vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "الخطوات العملية (${goal.milestones.count { it.isDone }}/${goal.milestones.size})",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Icon(
-                        imageVector = if (isMilestonesExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-
-                AnimatedVisibility(visible = isMilestonesExpanded) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        goal.milestones.forEach { milestone ->
-                            Surface(
-                                color = if (milestone.isDone) {
-                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f)
-                                } else {
-                                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
-                                },
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onToggleMilestone(milestone.id) }
-                                    .testTag("goal_milestone_${goal.id}_${milestone.id}")
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Checkbox(
-                                        checked = milestone.isDone,
-                                        onCheckedChange = { onToggleMilestone(milestone.id) },
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                    Text(
-                                        text = milestone.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        textDecoration = if (milestone.isDone) {
-                                            TextDecoration.LineThrough
-                                        } else {
-                                            TextDecoration.None
-                                        },
-                                        color = if (milestone.isDone) {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurface
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                            }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 8.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                text = if (index == 0) "اليوم" else ArabicCalendarUtils.getArabicDayLetter(day),
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = cal.get(java.util.Calendar.DAY_OF_MONTH).toString(),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
                         }
                     }
                 }
+            }
+            OutlinedButton(
+                onClick = {
+                    val start = java.util.Calendar.getInstance()
+                    android.app.DatePickerDialog(
+                        context,
+                        { _, y, m, d ->
+                            onPick(java.util.Calendar.getInstance().apply { set(y, m, d, 0, 0, 0) }.time)
+                        },
+                        start.get(java.util.Calendar.YEAR),
+                        start.get(java.util.Calendar.MONTH),
+                        start.get(java.util.Calendar.DAY_OF_MONTH)
+                    ).show()
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Event, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("يوم آخر…")
             }
         }
     }
@@ -691,6 +710,7 @@ private fun GoalCardItem(
 private fun AddOrEditGoalDialog(
     initialGoal: Goal?,
     defaultTimeframe: GoalTimeframe,
+    existingPeriods: List<String>,
     onDismiss: () -> Unit,
     onSave: (
         title: String,
@@ -797,6 +817,20 @@ private fun AddOrEditGoalDialog(
                             .testTag("goal_dialog_period_input"),
                         singleLine = true
                     )
+                    if (existingPeriods.isNotEmpty()) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            existingPeriods.forEach { period ->
+                                FilterChip(
+                                    selected = customPeriod.trim() == period,
+                                    onClick = { customPeriod = period },
+                                    label = { Text(period) }
+                                )
+                            }
+                        }
+                    }
                 } else {
                     Text(
                         text = autoLabel(timeframe),
@@ -826,9 +860,12 @@ private fun AddOrEditGoalDialog(
                             checked = ms.isDone,
                             onCheckedChange = { checked -> milestones[idx] = ms.copy(isDone = checked) }
                         )
-                        Text(
-                            text = ms.title,
-                            style = MaterialTheme.typography.bodyMedium,
+                        // Steps can be corrected in place, without deleting and retyping them.
+                        BasicTextField(
+                            value = ms.title,
+                            onValueChange = { milestones[idx] = ms.copy(title = it.take(200)) },
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = { milestones.removeAt(idx) }, modifier = Modifier.size(32.dp)) {

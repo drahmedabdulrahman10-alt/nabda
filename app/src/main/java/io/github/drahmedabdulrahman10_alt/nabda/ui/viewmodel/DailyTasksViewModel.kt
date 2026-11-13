@@ -3,6 +3,7 @@ package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTaskDayOrder
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.BulkScheduleJsonImporter
@@ -279,6 +280,10 @@ class DailyTasksViewModel(
         viewModelScope.launch { repository.moveTaskToDay(task.id, nextDayId, task.dayId) }
     }
 
+    fun moveTaskToDate(task: DailyTask, date: Date) {
+        viewModelScope.launch { repository.moveTaskToDate(task, date) }
+    }
+
     fun moveTasksToToday(tasks: List<DailyTask>) {
         val target = todayId.value
         viewModelScope.launch { repository.moveTasksToDay(tasks.map { it.id }, target) }
@@ -455,7 +460,7 @@ class DailyTasksViewModel(
             )
         }
 
-        val dayTasks = streams.tasks.filter { it.dayId == selectedDayId }.sortedBy { it.sortKey }
+        val dayTasks = streams.tasks.filter { it.dayId == selectedDayId }.sortedWith(DailyTaskDayOrder)
 
         // Unfinished tasks from the last week, offered for carry-over when viewing today.
         val overdue = if (selectedDayId == todayDayId) {

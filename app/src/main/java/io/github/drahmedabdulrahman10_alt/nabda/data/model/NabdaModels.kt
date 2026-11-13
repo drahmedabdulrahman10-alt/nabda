@@ -50,7 +50,13 @@ data class DailyTask(
     val reminderMinuteOfDay: Int? = null
 ,
     /** Position within its day; lower comes first. 0 means "not set yet" (falls back to creation time). */
-    val order: Long = 0L
+    val order: Long = 0L,
+    /** Set when the task was sent from a goal step; finishing it ticks that step. */
+    val goalId: String? = null,
+    val milestoneId: String? = null,
+    /** Focus sessions the user planned for this task, and how many are done. */
+    val pomodoroPlanned: Int = 0,
+    val pomodoroDone: Int = 0
 ) {
     val priorityEnum: TaskPriority
         get() = TaskPriority.fromString(priority)
@@ -202,7 +208,9 @@ data class Goal(
     val milestones: List<GoalMilestone> = emptyList(),
     val createdAt: Timestamp? = null,
     val updatedAt: Timestamp? = null,
-    val userId: String = ""
+    val userId: String = "",
+    /** Week id (see ArabicCalendarUtils.buildWeekId) this goal is the focus of, if any. */
+    val focusWeekId: String? = null
 ) {
     val timeframeEnum: GoalTimeframe
         get() = GoalTimeframe.fromString(timeframe)
