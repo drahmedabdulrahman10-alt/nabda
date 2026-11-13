@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda
 
 import android.app.Application
+import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
@@ -19,6 +20,7 @@ class NabdaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        FocusTimer.load(this)
         // Keep reminder alarms and the home-screen widget in step with the data: whenever the settings,
         // the daily tasks or the tasks change (and once at every start), set the alarms again and
         // redraw the widget.

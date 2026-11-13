@@ -94,6 +94,15 @@ object FocusTimer {
             remainingMillis = p.getLong("remaining", 0L),
             phaseMillis = p.getLong("phaseMillis", 1L)
         )
+        // Alarms do not survive a restart of the phone: finish a phase whose time has passed, or set the alarm again.
+        val s = _state.value ?: return
+        val app = context.applicationContext
+        if (s.endsAt != 0L && s.endsAt <= System.currentTimeMillis()) {
+            scope.launch { onPhaseEnd(app) }
+        } else {
+            scheduleAlarm(app, s)
+            showRunning(app, s)
+        }
     }
 
     fun settings(context: Context): FocusSettings {
