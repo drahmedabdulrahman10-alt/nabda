@@ -3,6 +3,7 @@ package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.BulkScheduleJsonImporter
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
@@ -450,7 +451,7 @@ class DailyTasksViewModel(
                 isCompletedOnSelectedDay = doneOnSelected,
                 currentStreakDays = streak,
                 consecutiveMissedDays = missed,
-                isWarningActive = missed >= habit.missedDaysThreshold
+                isWarningActive = habit.missedDaysBefore(now, doneDays, currentUserId) >= userSettings.habitMissedDays
             )
         }
 

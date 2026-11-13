@@ -62,6 +62,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Remove
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.daysLabel
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
@@ -143,7 +145,7 @@ fun FixedTasksScreen(
             item {
                 // The screen title is already in the top bar; keep only a one-line hint here.
                 Text(
-                    text = "حدّد ما تكرره كل يوم، وقت التذكير، وعدد أيام الانقطاع للتنبيه الذكي.",
+                    text = "حدّد ما تكرره كل يوم ووقت التذكير.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -173,11 +175,6 @@ fun FixedTasksScreen(
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = repeatLabel(habit),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "تنبيه الانقطاع بعد: ${habit.missedDaysThreshold} أيام متتالية",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -281,14 +278,6 @@ fun FixedTasksScreen(
                             }
                         }
                     }
-                    OutlinedTextField(
-                        value = thresholdStr,
-                        onValueChange = { thresholdStr = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("تنبيه الانقطاع بعد (أيام)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
-                    )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1436,7 +1425,7 @@ fun SettingsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = if (!draft.habitAlertsEnabled) "متوقفة" else "تذكير تشجيعي ${formatClock(draft.habitAlertHour, draft.habitAlertMinute)} إذا انقطعت عن مهمة يومية",
+                                        text = if (!draft.habitAlertsEnabled) "متوقفة" else "تذكير ${formatClock(draft.habitAlertHour, draft.habitAlertMinute)} إذا انقطعت ${daysLabel(draft.habitMissedDays)} عن مهمة يومية",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1450,6 +1439,25 @@ fun SettingsScreen(
                                 HorizontalDivider()
                                 TimeButton("وقت التنبيه", draft.habitAlertHour, draft.habitAlertMinute, Modifier.fillMaxWidth()) { h, m ->
                                     draft = draft.copy(habitAlertHour = h, habitAlertMinute = m)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("ذكّرني إذا انقطعت", modifier = Modifier.weight(1f))
+                                    IconButton(
+                                        onClick = { draft = draft.copy(habitMissedDays = (draft.habitMissedDays - 1).coerceAtLeast(1)) },
+                                        enabled = draft.habitMissedDays > 1
+                                    ) { Icon(Icons.Default.Remove, contentDescription = "أقل") }
+                                    Text(
+                                        text = daysLabel(draft.habitMissedDays),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    IconButton(
+                                        onClick = { draft = draft.copy(habitMissedDays = (draft.habitMissedDays + 1).coerceAtMost(30)) },
+                                        enabled = draft.habitMissedDays < 30
+                                    ) { Icon(Icons.Default.Add, contentDescription = "أكثر") }
                                 }
                                 FilledTonalButton(
                                     onClick = { viewModel.sendTestNotification(context, "habit") },

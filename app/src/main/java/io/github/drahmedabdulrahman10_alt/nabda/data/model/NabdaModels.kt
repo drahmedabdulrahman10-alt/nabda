@@ -155,6 +155,8 @@ data class UserSettings(
     val habitAlertsEnabled: Boolean = true,
     val habitAlertHour: Int = 20,
     val habitAlertMinute: Int = 30,
+    /** Remind about a daily task once it has been missed this many of its days in a row. */
+    val habitMissedDays: Int = 2,
     val aiProvider: String = "GEMINI",
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",

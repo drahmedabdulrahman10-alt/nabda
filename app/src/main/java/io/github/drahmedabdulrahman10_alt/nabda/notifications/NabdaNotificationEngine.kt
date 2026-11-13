@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.daysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import android.Manifest
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -157,18 +159,36 @@ object NabdaNotificationEngine {
                 )
             }
             ACTION_HABIT_CHECK -> {
-                val done = repository.observeFixedTaskCompletions(LOCAL_USER_ID).first()
-                    .filter { it.dayId == todayId }
-                    .mapTo(HashSet()) { it.fixedTaskId }
-                val pending = repository.observeFixedTasks(LOCAL_USER_ID).first()
-                    .filter { it.isActive && it.isScheduledOn(Date()) && it.id !in done }
-                if (pending.isEmpty()) return
+                val limit = (repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()).habitMissedDays
+                val doneDaysByTask = repository.observeFixedTaskCompletions(LOCAL_USER_ID).first()
+                    .groupBy({ it.fixedTaskId }, { it.dayId })
+                    .mapValues { it.value.toHashSet() }
+                val now = Date()
+                // Only tasks still open today that were also missed on the [limit] days before it.
+                val lapsed = repository.observeFixedTasks(LOCAL_USER_ID).first()
+                    .filter { it.isActive && it.isScheduledOn(now) }
+                    .mapNotNull { task ->
+                        val done = doneDaysByTask[task.id].orEmpty()
+                        if (todayId in done) return@mapNotNull null
+                        val missed = task.missedDaysBefore(now, done, LOCAL_USER_ID)
+                        if (missed >= limit) task to missed else null
+                    }
+                if (lapsed.isEmpty()) return
+                val title = if (lapsed.size == 1) {
+                    "انقطعت عن «${lapsed[0].first.title}» ${daysLabel(lapsed[0].second)}"
+                } else {
+                    "انقطعت عن ${lapsed.size} من مهامك اليومية"
+                }
                 postNotification(
                     context,
                     CHANNEL_HABITS,
                     REQUEST_HABIT_CHECK,
-                    "باقٍ لك اليوم ${pending.size} من مهامك اليومية",
-                    pending.joinToString("، ") { it.title }
+                    title,
+                    if (lapsed.size == 1) {
+                        "عُد إليها اليوم ولو بالقليل."
+                    } else {
+                        lapsed.joinToString("، ") { it.first.title } + " — عُد إليها اليوم ولو بالقليل."
+                    }
                 )
             }
             ACTION_TASK_REMINDER -> {
