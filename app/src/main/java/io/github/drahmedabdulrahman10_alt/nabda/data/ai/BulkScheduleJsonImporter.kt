@@ -44,7 +44,7 @@ object BulkScheduleJsonImporter {
         val trimmed = rawInput.trim()
         if (trimmed.isEmpty()) {
             return Result.failure(
-                IllegalArgumentException("الرجاء لصق كود الـ JSON الخاص بالجدول أولاً.")
+                IllegalArgumentException("الصق رد المساعد أولًا.")
             )
         }
 
@@ -57,7 +57,7 @@ object BulkScheduleJsonImporter {
                     rootObj.optJSONArray("schedule")
                         ?: rootObj.optJSONArray("days")
                         ?: return Result.failure(
-                            IllegalArgumentException("لم يتم العثور على مصفوفة \"schedule\" داخل كود JSON.")
+                            IllegalArgumentException("لم أجد قائمة الأيام في النص. تأكد أنك نسخت رد المساعد كاملًا.")
                         )
                 }
                 cleaned.startsWith("[") -> {
@@ -65,14 +65,14 @@ object BulkScheduleJsonImporter {
                 }
                 else -> {
                     return Result.failure(
-                        IllegalArgumentException("صيغة JSON غير صالحة. تأكد من نسخ الكود الذي يبدأ بـ { وينتهي بـ }.")
+                        IllegalArgumentException("النص غير صالح. انسخ رد المساعد كاملًا من أول { إلى آخر }.")
                     )
                 }
             }
 
             if (scheduleArray.length() == 0) {
                 return Result.failure(
-                    IllegalArgumentException("قائمة \"schedule\" فارغة ولا تحتوي على أي أيام.")
+                    IllegalArgumentException("قائمة الأيام فارغة.")
                 )
             }
 
@@ -84,13 +84,13 @@ object BulkScheduleJsonImporter {
                 val rawDateStr = dayObj.optString("date", "").trim()
                 if (rawDateStr.isEmpty()) {
                     return Result.failure(
-                        IllegalArgumentException("أحد الأيام في الجدول يفتقد حقل التاريخ \"date\" (مثال: \"2026-11-02\").")
+                        IllegalArgumentException("أحد الأيام في الجدول بدون تاريخ.")
                     )
                 }
 
                 val parsedDate = ArabicCalendarUtils.parseFlexibleDate(rawDateStr)
                     ?: return Result.failure(
-                        IllegalArgumentException("صيغة التاريخ \"$rawDateStr\" غير صالحة. استخدم الصيغة YYYY-MM-DD مثل 2026-11-02.")
+                        IllegalArgumentException("صيغة التاريخ \"$rawDateStr\" غير صالح. الصيغة الصحيحة مثل 2026-11-02.")
                     )
 
                 val normalizedIso = ArabicCalendarUtils.formatIsoDate(parsedDate)
@@ -131,7 +131,7 @@ object BulkScheduleJsonImporter {
 
             if (resultList.isEmpty()) {
                 Result.failure(
-                    IllegalArgumentException("لم يتم العثور على أي مهام صالحة داخل الأيام المحددة في JSON.")
+                    IllegalArgumentException("لم أجد أي مهام في الجدول.")
                 )
             } else {
                 Result.success(resultList)
@@ -139,7 +139,7 @@ object BulkScheduleJsonImporter {
         } catch (e: Exception) {
             Result.failure(
                 IllegalArgumentException(
-                    "تعذّر قراءة كود JSON: تأكد من صحة الأقواس والفواصل (${e.localizedMessage ?: "خطأ في الصيغة"})."
+                    "تعذّرت قراءة النص (${e.localizedMessage ?: "خطأ في الصيغة"})."
                 )
             )
         }

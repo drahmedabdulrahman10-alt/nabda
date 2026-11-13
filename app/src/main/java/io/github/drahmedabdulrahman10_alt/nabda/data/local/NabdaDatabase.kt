@@ -130,6 +130,8 @@ object SettingsJson {
         put("contactRandomStartHour", s.contactRandomStartHour.coerceIn(0, 23))
         put("contactRandomEndHour", s.contactRandomEndHour.coerceIn(0, 23))
         put("habitAlertsEnabled", s.habitAlertsEnabled)
+        put("habitAlertHour", s.habitAlertHour.coerceIn(0, 23))
+        put("habitAlertMinute", s.habitAlertMinute.coerceIn(0, 59))
         put("aiProvider", s.normalizedProvider())
         put("geminiApiKey", SecretBox.encrypt(s.geminiApiKey.trim().take(500)))
         put("openRouterApiKey", SecretBox.encrypt(s.openRouterApiKey.trim().take(500)))
@@ -174,6 +176,8 @@ object SettingsJson {
             contactRandomStartHour = o.optInt("contactRandomStartHour", d.contactRandomStartHour),
             contactRandomEndHour = o.optInt("contactRandomEndHour", d.contactRandomEndHour),
             habitAlertsEnabled = o.optBoolean("habitAlertsEnabled", d.habitAlertsEnabled),
+            habitAlertHour = o.optInt("habitAlertHour", d.habitAlertHour),
+            habitAlertMinute = o.optInt("habitAlertMinute", d.habitAlertMinute),
             aiProvider = o.optString("aiProvider", d.aiProvider),
             geminiApiKey = SecretBox.decrypt(o.optString("geminiApiKey", "")),
             openRouterApiKey = SecretBox.decrypt(o.optString("openRouterApiKey", "")),

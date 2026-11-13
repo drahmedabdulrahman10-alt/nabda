@@ -222,7 +222,7 @@ fun SmartAiTaskDialog(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(4.dp))
-                                Text("فتح إعدادات الذكاء الاصطناعي ومفتاح الـ API")
+                                Text("فتح إعدادات الذكاء الاصطناعي ومفتاح الخدمة")
                             }
                         }
                     }

@@ -241,8 +241,8 @@ object NabdaNotificationEngine {
             requestCode = REQUEST_HABIT_CHECK,
             action = ACTION_HABIT_CHECK,
             random = false,
-            hour = 20,
-            minute = 30,
+            hour = settings.habitAlertHour,
+            minute = settings.habitAlertMinute,
             randomStart = 0,
             randomEnd = 0
         )

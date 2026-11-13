@@ -87,6 +87,8 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.GoalsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.QuotesScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.SettingsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TodayScreen
+import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TaskEditSheet
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.BulkScheduleImportDialog
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.InteractiveCalendarView
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
@@ -286,6 +288,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                             )
                         }
                         NabdaDestination.CALENDAR -> CalendarDestination(
+                            dailyViewModel = dailyViewModel,
                             onOpenDay = { dayId ->
                                 dailyViewModel.selectDay(dayId)
                                 navigate(NabdaDestination.TODAY)
@@ -347,6 +350,7 @@ private fun NabdaDestination.titleFull(): String =
 
 @Composable
 private fun CalendarDestination(
+    dailyViewModel: DailyTasksViewModel,
     onOpenDay: (String) -> Unit,
     modifier: Modifier
 ) {
@@ -356,6 +360,8 @@ private fun CalendarDestination(
     ShowViewModelMessages(weeksViewModel)
 
     var reflectionWeekStart by remember { mutableStateOf<Date?>(null) }
+    var openTask by remember { mutableStateOf<DailyTask?>(null) }
+    val notifier = LocalNotifier.current
 
     InteractiveCalendarView(
         tasksByDateKey = data.tasksByDateKey,
@@ -363,6 +369,7 @@ private fun CalendarDestination(
         onToggleTaskCompleted = weeksViewModel::toggleTaskFromCalendar,
         onAddTaskForDate = weeksViewModel::addTaskForDate,
         onNavigateToDate = { date -> weeksViewModel.openOrCreateDayForDate(date, onOpenDay) },
+        onOpenTask = { openTask = it },
         weekFooter = { weekStart ->
             val note = data.reflectionFor(weekStart)
             TextButton(onClick = { reflectionWeekStart = weekStart }) {
@@ -371,6 +378,27 @@ private fun CalendarDestination(
         },
         modifier = modifier
     )
+
+    openTask?.let { task ->
+        TaskEditSheet(
+            task = task,
+            onDismiss = { openTask = null },
+            onSave = { title, priority, reminder ->
+                dailyViewModel.updateTask(task.id, title, priority, reminder)
+                openTask = null
+            },
+            onPostpone = {
+                openTask = null
+                dailyViewModel.moveTaskToNextDay(task)
+                notifier.show("تم ترحيل المهمة لليوم التالي") { dailyViewModel.restoreTask(task) }
+            },
+            onDelete = {
+                openTask = null
+                dailyViewModel.deleteTask(task)
+                notifier.show("تم حذف المهمة") { dailyViewModel.restoreTask(task) }
+            }
+        )
+    }
 
     reflectionWeekStart?.let { weekStart ->
         var text by remember(weekStart) { mutableStateOf(data.reflectionFor(weekStart)) }

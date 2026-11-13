@@ -58,7 +58,7 @@ class AiTaskAssistantService {
         if (apiKey.isEmpty()) {
             val providerName = if (provider == PROVIDER_OPENROUTER) "OpenRouter" else "Google AI Studio (Gemini)"
             return@withContext Result.failure(
-                IllegalStateException("مفتاح الـ API لـ $providerName غير مُدخل. يرجى إضافته من شاشة الإعدادات أولاً.")
+                IllegalStateException("مفتاح الخدمة لـ $providerName غير مُدخل. يرجى إضافته من شاشة الإعدادات أولاً.")
             )
         }
 

@@ -966,7 +966,7 @@ private fun QuickAddBar(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TaskEditSheet(
+internal fun TaskEditSheet(
     task: DailyTask,
     onDismiss: () -> Unit,
     onSave: (String, TaskPriority, Int?) -> Unit,

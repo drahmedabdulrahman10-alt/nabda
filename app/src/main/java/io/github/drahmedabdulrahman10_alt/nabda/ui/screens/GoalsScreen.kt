@@ -68,6 +68,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.testTag
@@ -87,7 +90,7 @@ import java.util.UUID
 private enum class GoalFilterTab(val labelAr: String, val timeframe: GoalTimeframe?) {
     ALL("الكل", null),
     MONTHLY("أهداف الشهر", GoalTimeframe.MONTHLY),
-    QUARTERLY("أهداف المرحلة/الموديول", GoalTimeframe.QUARTERLY),
+    QUARTERLY("أهداف فترة", GoalTimeframe.QUARTERLY),
     YEARLY("أهداف السنة", GoalTimeframe.YEARLY)
 }
 
@@ -115,7 +118,7 @@ fun GoalsScreen(
                     showAddOrEditDialog = true
                 },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("+ إضافة هدف جديد", fontWeight = FontWeight.Bold) },
+                text = { Text("إضافة هدف جديد", fontWeight = FontWeight.Bold) },
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.testTag("add_goal_fab")
@@ -219,13 +222,13 @@ fun GoalsScreen(
                                     verticalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Text(
-                                        text = "الأهداف الكبرى والبوصلة",
+                                        text = "أهدافي",
                                         style = MaterialTheme.typography.titleLarge,
                                         fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
-                                        text = "اربط مهامك اليومية والأسبوعية بأهدافك الشهرية والمرحلية (الموديولات) والسنوية.",
+                                        text = "حدّد أهدافك للشهر أو للسنة أو لأي فترة، وقسّمها إلى خطوات صغيرة.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                                     )
@@ -248,7 +251,7 @@ fun GoalsScreen(
                         }
                     }
 
-                    // Top Filter Tabs: الكل | أهداف الشهر | أهداف المرحلة/الموديول | أهداف السنة
+                    // Top filter tabs: all, month, other period, year
                     item {
                         LazyRow(
                             modifier = Modifier
@@ -308,7 +311,7 @@ fun GoalsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "اضغط على «+ إضافة هدف جديد» بالأسفل لتحديد أهدافك السنوية أو المرحلية (الموديول) أو الشهرية وتقسيمها لخطوات عملية.",
+                                        text = "اضغط «إضافة هدف جديد» بالأسفل لتحديد هدف وتقسيمه إلى خطوات.",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -450,7 +453,7 @@ private fun GoalCardItem(
                         )
                     }
 
-                    // Period Label Badge (e.g. موديول الباطنة / شهر نوفمبر 2026)
+                    // Period label badge, e.g. "نوفمبر 2026"
                     Surface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         shape = RoundedCornerShape(8.dp)
@@ -698,56 +701,50 @@ private fun AddOrEditGoalDialog(
         milestones: List<GoalMilestone>
     ) -> Unit
 ) {
+    val calendar = remember { java.util.Calendar.getInstance() }
+    val thisMonthLabel = remember {
+        "${ARABIC_MONTHS[calendar.get(java.util.Calendar.MONTH)]} ${calendar.get(java.util.Calendar.YEAR)}"
+    }
+    val thisYearLabel = remember { "سنة ${calendar.get(java.util.Calendar.YEAR)}" }
+    fun autoLabel(tf: GoalTimeframe): String = when (tf) {
+        GoalTimeframe.MONTHLY -> thisMonthLabel
+        GoalTimeframe.YEARLY -> thisYearLabel
+        GoalTimeframe.QUARTERLY -> ""
+    }
+
     var title by remember { mutableStateOf(initialGoal?.title ?: "") }
     var description by remember { mutableStateOf(initialGoal?.description ?: "") }
-    var timeframe by remember {
-        mutableStateOf(initialGoal?.timeframeEnum ?: defaultTimeframe)
-    }
-    var periodLabel by remember {
+    var showNote by remember { mutableStateOf(!initialGoal?.description.isNullOrBlank()) }
+    var timeframe by remember { mutableStateOf(initialGoal?.timeframeEnum ?: defaultTimeframe) }
+    // A month or year goal names its period by itself; only "فترة أخرى" asks for a name.
+    var customPeriod by remember {
         mutableStateOf(
-            initialGoal?.periodLabel ?: when (defaultTimeframe) {
-                GoalTimeframe.MONTHLY -> "شهر نوفمبر 2026"
-                GoalTimeframe.QUARTERLY -> "موديول الباطنة"
-                GoalTimeframe.YEARLY -> "عام 2026"
-            }
+            initialGoal?.periodLabel?.takeIf { initialGoal.timeframeEnum == GoalTimeframe.QUARTERLY } ?: ""
         )
     }
-    var manualProgress by remember { mutableIntStateOf(initialGoal?.progress ?: 0) }
+    val manualProgress = initialGoal?.progress ?: 0
     val milestones = remember {
         mutableStateListOf<GoalMilestone>().apply {
-            if (initialGoal != null) {
-                addAll(initialGoal.milestones)
-            }
+            if (initialGoal != null) addAll(initialGoal.milestones)
         }
     }
     var newMilestoneTitle by remember { mutableStateOf("") }
-
-    val periodSuggestions = remember(timeframe) {
-        when (timeframe) {
-            GoalTimeframe.MONTHLY -> listOf("شهر نوفمبر 2026", "شهر ديسمبر 2026", "شهر رمضان المبارك")
-            GoalTimeframe.QUARTERLY -> listOf("موديول الباطنة", "موديول الجراحة", "الربع الرابع 2026")
-            GoalTimeframe.YEARLY -> listOf("عام 2026", "عام 1448 هـ", "السنة الدراسية الحالية")
+    val addMilestone = {
+        val clean = newMilestoneTitle.trim()
+        if (clean.isNotEmpty()) {
+            milestones.add(GoalMilestone(id = "ms_${UUID.randomUUID().toString().take(8)}", title = clean, isDone = false))
+            newMilestoneTitle = ""
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Flag,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary
-                )
-                Text(
-                    text = if (initialGoal == null) "إضافة هدف استراتيجي جديد" else "تعديل الهدف",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(
+                text = if (initialGoal == null) "هدف جديد" else "تعديل الهدف",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold
+            )
         },
         text = {
             Column(
@@ -759,92 +756,86 @@ private fun AddOrEditGoalDialog(
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
-                    label = { Text("عنوان الهدف *") },
-                    placeholder = { Text("مثال: إتقان موديول الباطنة أو ختم القرآن تلاوةً وتدبراً") },
+                    label = { Text("ما هدفك؟") },
+                    placeholder = { Text("مثال: قراءة 12 كتابًا، أو حفظ جزء عمّ") },
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("goal_dialog_title_input"),
                     singleLine = true
                 )
 
-                // Timeframe Selector
                 Text(
-                    text = "النطاق الزمني للهدف:",
+                    text = "إلى متى؟",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    GoalTimeframe.entries.forEach { tf ->
-                        FilterChip(
-                            selected = timeframe == tf,
-                            onClick = {
-                                timeframe = tf
-                                if (initialGoal == null) {
-                                    periodLabel = when (tf) {
-                                        GoalTimeframe.MONTHLY -> "شهر نوفمبر 2026"
-                                        GoalTimeframe.QUARTERLY -> "موديول الباطنة"
-                                        GoalTimeframe.YEARLY -> "عام 2026"
-                                    }
-                                }
-                            },
-                            label = { Text(tf.labelAr) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("goal_dialog_timeframe_${tf.name}")
-                        )
-                    }
-                }
-
-                // Period Label Input + Suggestions
-                OutlinedTextField(
-                    value = periodLabel,
-                    onValueChange = { periodLabel = it },
-                    label = { Text("اسم الفترة / الموديول *") },
-                    placeholder = { Text("مثال: عام 2026، موديول الباطنة، شهر نوفمبر 2026") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("goal_dialog_period_input"),
-                    singleLine = true
-                )
-
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    periodSuggestions.forEach { suggestion ->
-                        AssistChip(
-                            onClick = { periodLabel = suggestion },
-                            label = { Text(suggestion, style = MaterialTheme.typography.labelSmall) }
+                    listOf(
+                        GoalTimeframe.MONTHLY to "هذا الشهر",
+                        GoalTimeframe.YEARLY to "هذه السنة",
+                        GoalTimeframe.QUARTERLY to "فترة أخرى"
+                    ).forEach { (tf, label) ->
+                        FilterChip(
+                            selected = timeframe == tf,
+                            onClick = { timeframe = tf },
+                            label = { Text(label) },
+                            modifier = Modifier.testTag("goal_dialog_timeframe_${tf.name}")
                         )
                     }
                 }
-
-                OutlinedTextField(
-                    value = description,
-                    onValueChange = { description = it },
-                    label = { Text("وصف أو نية الهدف (اختياري)") },
-                    placeholder = { Text("لماذا هذا الهدف مهم لك في هذه المرحلة؟") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("goal_dialog_description_input"),
-                    minLines = 2,
-                    maxLines = 4
-                )
+                if (timeframe == GoalTimeframe.QUARTERLY) {
+                    OutlinedTextField(
+                        value = customPeriod,
+                        onValueChange = { customPeriod = it },
+                        label = { Text("اسم الفترة") },
+                        placeholder = { Text("مثال: الفصل الدراسي، رمضان، الإجازة") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("goal_dialog_period_input"),
+                        singleLine = true
+                    )
+                } else {
+                    Text(
+                        text = autoLabel(timeframe),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
 
                 HorizontalDivider()
 
-                // Sub-milestones builder
                 Text(
-                    text = "الخطوات العملية لتحقيق الهدف (Milestones):",
+                    text = "الخطوات (اختياري)",
                     style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "إضافة خطوات فرعية يجعل نسبة الإنجاز تُحسب تلقائياً عند إتمام كل خطوة.",
+                    text = "كل خطوة تُنجزها ترفع نسبة الإنجاز تلقائيًا.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
+                milestones.forEachIndexed { idx, ms ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = ms.isDone,
+                            onCheckedChange = { checked -> milestones[idx] = ms.copy(isDone = checked) }
+                        )
+                        Text(
+                            text = ms.title,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { milestones.removeAt(idx) }, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "حذف الخطوة", modifier = Modifier.size(16.dp))
+                        }
+                    }
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -853,80 +844,37 @@ private fun AddOrEditGoalDialog(
                     OutlinedTextField(
                         value = newMilestoneTitle,
                         onValueChange = { newMilestoneTitle = it },
-                        label = { Text("خطوة فرعية جديدة") },
+                        placeholder = { Text("أضف خطوة") },
                         modifier = Modifier
                             .weight(1f)
                             .testTag("goal_dialog_milestone_input"),
-                        singleLine = true
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { addMilestone() })
                     )
                     FilledTonalButton(
-                        onClick = {
-                            val clean = newMilestoneTitle.trim()
-                            if (clean.isNotEmpty()) {
-                                val msId = "ms_${UUID.randomUUID().toString().take(8)}"
-                                milestones.add(GoalMilestone(id = msId, title = clean, isDone = false))
-                                newMilestoneTitle = ""
-                            }
-                        },
+                        onClick = addMilestone,
                         enabled = newMilestoneTitle.isNotBlank(),
                         modifier = Modifier.testTag("goal_dialog_add_milestone_btn")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = "إضافة خطوة")
+                        Text("إضافة")
                     }
                 }
 
-                if (milestones.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        milestones.forEachIndexed { idx, ms ->
-                            Surface(
-                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                                shape = RoundedCornerShape(10.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = ms.isDone,
-                                        onCheckedChange = { checked ->
-                                            milestones[idx] = ms.copy(isDone = checked)
-                                        }
-                                    )
-                                    Text(
-                                        text = ms.title,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(
-                                        onClick = { milestones.removeAt(idx) },
-                                        modifier = Modifier.size(28.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Default.Close,
-                                            contentDescription = "حذف الخطوة",
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
+                if (showNote) {
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it },
+                        label = { Text("لماذا هذا الهدف مهم لك؟") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("goal_dialog_description_input"),
+                        minLines = 2,
+                        maxLines = 4
+                    )
                 } else {
-                    // Manual progress slider when no milestones are added
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(
-                            text = "نسبة التقدم المبدئية: $manualProgress%",
-                            style = MaterialTheme.typography.labelMedium
-                        )
-                        Slider(
-                            value = manualProgress.toFloat(),
-                            onValueChange = { manualProgress = it.toInt() },
-                            valueRange = 0f..100f,
-                            steps = 9
-                        )
+                    TextButton(onClick = { showNote = true }) {
+                        Text("إضافة ملاحظة")
                     }
                 }
             }
@@ -934,17 +882,20 @@ private fun AddOrEditGoalDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val pendingClean = newMilestoneTitle.trim()
                     val finalMilestones = milestones.toMutableList()
-                    if (pendingClean.isNotEmpty()) {
-                        val msId = "ms_${UUID.randomUUID().toString().take(8)}"
-                        finalMilestones.add(GoalMilestone(id = msId, title = pendingClean, isDone = false))
+                    newMilestoneTitle.trim().takeIf { it.isNotEmpty() }?.let {
+                        finalMilestones.add(GoalMilestone(id = "ms_${UUID.randomUUID().toString().take(8)}", title = it, isDone = false))
+                    }
+                    val period = if (timeframe == GoalTimeframe.QUARTERLY) {
+                        customPeriod.trim().ifBlank { "فترة" }
+                    } else {
+                        initialGoal?.periodLabel?.takeIf { initialGoal.timeframeEnum == timeframe } ?: autoLabel(timeframe)
                     }
                     onSave(
                         title.trim(),
                         description.trim().takeIf { it.isNotEmpty() },
                         timeframe,
-                        periodLabel.trim().ifBlank { "المرحلة الحالية" },
+                        period,
                         manualProgress,
                         finalMilestones
                     )
@@ -952,7 +903,7 @@ private fun AddOrEditGoalDialog(
                 enabled = title.isNotBlank(),
                 modifier = Modifier.testTag("goal_dialog_save_btn")
             ) {
-                Text("حفظ الهدف")
+                Text("حفظ")
             }
         },
         dismissButton = {
@@ -962,3 +913,8 @@ private fun AddOrEditGoalDialog(
         }
     )
 }
+
+private val ARABIC_MONTHS = listOf(
+    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
+)

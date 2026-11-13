@@ -153,6 +153,8 @@ data class UserSettings(
     val contactRandomStartHour: Int = 19,
     val contactRandomEndHour: Int = 20,
     val habitAlertsEnabled: Boolean = true,
+    val habitAlertHour: Int = 20,
+    val habitAlertMinute: Int = 30,
     val aiProvider: String = "GEMINI",
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",
@@ -171,7 +173,7 @@ enum class GoalTimeframe(
     val sortOrder: Int
 ) {
     YEARLY("أهداف سنوية", "أهداف السنة", 0),
-    QUARTERLY("أهداف مرحلية / موديول", "أهداف المرحلة/الموديول", 1),
+    QUARTERLY("أهداف فترة", "أهداف فترة", 1),
     MONTHLY("أهداف شهرية", "أهداف الشهر", 2);
 
     companion object {

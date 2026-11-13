@@ -183,7 +183,7 @@ class DailyTasksViewModel(
 
     fun importBulkScheduleJson(rawJson: String, onSuccessCloseDialog: () -> Unit) {
         val parsedDays = BulkScheduleJsonImporter.parseScheduleJson(rawJson).getOrElse { err ->
-            _aiDialogError.value = err.localizedMessage ?: "صيغة كود JSON غير صالحة."
+            _aiDialogError.value = err.localizedMessage ?: "النص المنسوخ غير صالح."
             return
         }
         viewModelScope.launch {

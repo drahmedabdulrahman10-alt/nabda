@@ -87,7 +87,7 @@ fun BulkScheduleImportDialog(
                     tint = MaterialTheme.colorScheme.primary
                 )
                 Text(
-                    text = "مُستورد الجداول الذكي (JSON + AI) ",
+                    text = "استيراد جدول جاهز",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -101,7 +101,7 @@ fun BulkScheduleImportDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "خطّط لأسبوعك أو شهرك الكامل عبر أي ذكاء اصطناعي خارجي (Gemini أو ChatGPT أو Claude)، ثم الصق كود JSON هنا لتوزيع المهام تلقائياً على الأسابيع والأيام.",
+                    text = "خطّط لأسبوعك أو شهرك مع أي مساعد ذكاء اصطناعي، ثم الصق رده هنا لتتوزع المهام على الأيام تلقائيًا.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -122,7 +122,7 @@ fun BulkScheduleImportDialog(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "١. مولّد أمر التخطيط الذكي (Prompt) بضغطة واحدة ",
+                            text = "١. انسخ الطلب الجاهز وأرسله للمساعد",
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSecondaryContainer
@@ -134,7 +134,7 @@ fun BulkScheduleImportDialog(
                                 userGoalHint = it
                                 copyFeedback = null
                             },
-                            label = { Text("ما خطتك أو موادك؟ (اختياري لتخصيص الـ Prompt)") },
+                            label = { Text("ما خطتك أو موادك؟ (اختياري)") },
                             placeholder = {
                                 Text("مثال: مذاكرة ٣ محاضرات باطنة وجراحة هذا الأسبوع مع مراجعة يوم الخميس...")
                             },
@@ -153,7 +153,7 @@ fun BulkScheduleImportDialog(
                                 onClick = {
                                     val promptText = BulkScheduleJsonImporter.buildExternalAiPrompt(userGoalHint)
                                     clipboardManager.setText(AnnotatedString(promptText))
-                                    copyFeedback = "تم نسخ الـ Prompt الذكي للحافظة! الصقه الآن في ChatGPT أو Gemini أو Claude "
+                                    copyFeedback = "تم نسخ الطلب. الصقه الآن في المساعد الذي تستخدمه."
                                 },
                                 modifier = Modifier
                                     .weight(1f)
@@ -166,7 +166,7 @@ fun BulkScheduleImportDialog(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("نسخ الـ Prompt الجاهز")
+                                Text("نسخ الطلب الجاهز")
                             }
 
                             TextButton(
@@ -213,7 +213,7 @@ fun BulkScheduleImportDialog(
 
                 // Step 2: Paste & Import JSON Schedule
                 Text(
-                    text = "٢. الصق كود JSON الناتج واستورد الجدول تلقائياً ",
+                    text = "٢. الصق رد المساعد هنا",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold
                 )
@@ -270,7 +270,7 @@ fun BulkScheduleImportDialog(
                         jsonInput = it
                         if (errorMessage != null) onClearError()
                     },
-                    label = { Text("كود جدول JSON (حقل schedule)") },
+                    label = { Text("رد المساعد") },
                     placeholder = {
                         Text("{\n  \"schedule\": [\n    { \"date\": \"2026-11-02\", \"tasks\": [ ... ] }\n  ]\n}")
                     },
@@ -308,7 +308,7 @@ fun BulkScheduleImportDialog(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "كود JSON صالح وجاهز: ${days.size} أيام مجدولة • إجمالي $totalTasks مهمة (${days.first().dateIso} ← ${days.last().dateIso})",
+                                        text = "الجدول جاهز: ${days.size} أيام مجدولة • إجمالي $totalTasks مهمة (${days.first().dateIso} ← ${days.last().dateIso})",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontWeight = FontWeight.SemiBold
@@ -324,7 +324,7 @@ fun BulkScheduleImportDialog(
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
-                                        text = parseErr.localizedMessage ?: "صيغة JSON غير مكتملة بعد",
+                                        text = parseErr.localizedMessage ?: "النص غير مكتمل بعد",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onErrorContainer,
                                         modifier = Modifier.padding(10.dp)

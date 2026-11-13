@@ -118,6 +118,7 @@ fun InteractiveCalendarView(
     onToggleTaskCompleted: (DailyTask) -> Unit,
     onAddTaskForDate: (Date, String, TaskPriority) -> Unit,
     onNavigateToDate: (Date) -> Unit,
+    onOpenTask: (DailyTask) -> Unit,
     weekFooter: (@Composable (weekStart: Date) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
@@ -340,6 +341,7 @@ fun InteractiveCalendarView(
                                     onCellClick = {
                                         inspectedCellDate = cell
                                     },
+                                    onTaskClick = onOpenTask,
                                     onTaskLongPressDragStart = { task, startRootOffset ->
                                         hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
                                         draggedTask = task
@@ -455,6 +457,10 @@ fun InteractiveCalendarView(
             tasks = cellTasks,
             onDismiss = { inspectedCellDate = null },
             onToggleTask = onToggleTaskCompleted,
+            onOpenTask = { task ->
+                inspectedCellDate = null
+                onOpenTask(task)
+            },
             onAddTask = { title, priority ->
                 onAddTaskForDate(targetCell.date, title, priority)
             },
@@ -476,6 +482,7 @@ private fun CalendarDayCell(
     draggedTaskId: String?,
     onCellBoundsChanged: (Rect) -> Unit,
     onCellClick: () -> Unit,
+    onTaskClick: (DailyTask) -> Unit,
     onTaskLongPressDragStart: (DailyTask, Offset) -> Unit,
     onTaskDrag: (Offset) -> Unit,
     onTaskDragEnd: () -> Unit,
@@ -513,7 +520,7 @@ private fun CalendarDayCell(
             .testTag("calendar_day_cell_${cell.dateKey}"),
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
-        // Day Header: Gregorian Day Number (Primary circle if Today) + Subtle Hijri Day Number
+        // Day number, circled when it is today.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -541,14 +548,6 @@ private fun CalendarDayCell(
                     }
                 )
             }
-
-            Text(
-                text = cell.hijriDay,
-                fontSize = 9.sp,
-                color = MaterialTheme.colorScheme.secondary.copy(
-                    alpha = if (cell.isCurrentMonth) 0.85f else 0.45f
-                )
-            )
         }
 
         // Task Chips inside Day Cell
@@ -556,7 +555,7 @@ private fun CalendarDayCell(
             CalendarTaskChip(
                 task = task,
                 isBeingDragged = draggedTaskId == task.id,
-                onClick = onCellClick,
+                onClick = { onTaskClick(task) },
                 onLongPressDragStart = { startRootPos ->
                     onTaskLongPressDragStart(task, startRootPos)
                 },
@@ -642,6 +641,7 @@ private fun CalendarDayQuickDialog(
     tasks: List<DailyTask>,
     onDismiss: () -> Unit,
     onToggleTask: (DailyTask) -> Unit,
+    onOpenTask: (DailyTask) -> Unit,
     onAddTask: (String, TaskPriority) -> Unit,
     onOpenFullDayScreen: () -> Unit
 ) {
@@ -702,7 +702,7 @@ private fun CalendarDayQuickDialog(
                             border = BorderStroke(1.dp, chipAccent.copy(alpha = 0.35f)),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { onToggleTask(task) }
+                                .clickable { onOpenTask(task) }
                         ) {
                             Row(
                                 modifier = Modifier
@@ -720,6 +720,8 @@ private fun CalendarDayQuickDialog(
                                     contentDescription = null,
                                     tint = chipAccent,
                                     modifier = Modifier.size(18.dp)
+                                        .clip(CircleShape)
+                                        .clickable { onToggleTask(task) }
                                 )
                                 Text(
                                     text = task.title,

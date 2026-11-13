@@ -189,7 +189,7 @@ class WeeksDashboardViewModel(
     ) {
         val parseResult = BulkScheduleJsonImporter.parseScheduleJson(rawJson)
         val parsedDays = parseResult.getOrElse { err ->
-            _importError.value = err.localizedMessage ?: "صيغة كود JSON غير صالحة."
+            _importError.value = err.localizedMessage ?: "النص المنسوخ غير صالح."
             return
         }
 

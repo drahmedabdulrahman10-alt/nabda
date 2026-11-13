@@ -62,6 +62,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +88,8 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.formatClock
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchPhoneDialer
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchWhatsAppChat
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AmiriFontFamily
@@ -295,23 +301,14 @@ fun FixedTasksScreen(
                         )
                     }
                     if (reminderEnabled) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedTextField(
-                                value = hourStr,
-                                onValueChange = { hourStr = it.filter { ch -> ch.isDigit() } },
-                                label = { Text("الساعة (0-23)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
-                            )
-                            OutlinedTextField(
-                                value = minuteStr,
-                                onValueChange = { minuteStr = it.filter { ch -> ch.isDigit() } },
-                                label = { Text("الدقيقة (0-59)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                modifier = Modifier.weight(1f),
-                                singleLine = true
-                            )
+                        TimeButton(
+                            "وقت التذكير",
+                            (hourStr.toIntOrNull() ?: 7).coerceIn(0, 23),
+                            (minuteStr.toIntOrNull() ?: 0).coerceIn(0, 59),
+                            Modifier.fillMaxWidth()
+                        ) { h, m ->
+                            hourStr = h.toString()
+                            minuteStr = m.toString()
                         }
                     }
                 }
@@ -888,7 +885,19 @@ fun SettingsScreen(
         }
         is UiState.Success -> {
             val current = settingsState.data
-            var draft by remember(current) { mutableStateOf(current) }
+            var draft by remember { mutableStateOf(current) }
+            // Every change is saved on its own, shortly after the last edit, and once more on leaving.
+            LaunchedEffect(draft) {
+                if (draft != current) {
+                    delay(400)
+                    viewModel.updateSettings(context, draft)
+                }
+            }
+            val latestDraft by rememberUpdatedState(draft)
+            val latestSaved by rememberUpdatedState(current)
+            DisposableEffect(Unit) {
+                onDispose { if (latestDraft != latestSaved) viewModel.updateSettings(context, latestDraft) }
+            }
             var showApiKey by remember { mutableStateOf(false) }
 
             LazyColumn(
@@ -1035,7 +1044,7 @@ fun SettingsScreen(
                     }
                 }
 
-                // 2. AI Assistant Configuration Card ("إعدادات الذكاء الاصطناعي (AI Assistant) ")
+                // 2. AI Assistant Configuration Card ("المساعد الذكي")
                 item {
                     val isOpenRouter = draft.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER
                     val activeApiKey = if (isOpenRouter) draft.openRouterApiKey else draft.geminiApiKey
@@ -1065,14 +1074,14 @@ fun SettingsScreen(
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "إعدادات الذكاء الاصطناعي (AI Assistant) ",
+                                    text = "المساعد الذكي",
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
 
                             Text(
-                                text = "اختر مزود الخدمة وأدخل مفتاح الـ API لإضافة المهام بالصوت أو النص الذكي وترتيب أولوياتها تلقائياً",
+                                text = "اختر مزود الخدمة وأدخل مفتاح الخدمة لإضافة المهام بالصوت أو النص الذكي وترتيب أولوياتها تلقائياً",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1104,7 +1113,7 @@ fun SettingsScreen(
                                             aiModelName = updatedModel
                                         )
                                     },
-                                    label = { Text("Google AI Studio (Gemini)") },
+                                    label = { Text("Gemini") },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                                         selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -1154,9 +1163,9 @@ fun SettingsScreen(
                                 label = {
                                     Text(
                                         if (isOpenRouter) {
-                                            "مفتاح OpenRouter API Key"
+                                            "مفتاح OpenRouter"
                                         } else {
-                                            "مفتاح Google Gemini API Key"
+                                            "مفتاح Gemini"
                                         }
                                     )
                                 },
@@ -1180,7 +1189,7 @@ fun SettingsScreen(
                                                 } else {
                                                     Icons.Default.Visibility
                                                 },
-                                                contentDescription = "إظهار أو إخفاء مفتاح API"
+                                                contentDescription = "إظهار أو إخفاء المفتاح"
                                             )
                                         }
                                         IconButton(
@@ -1213,7 +1222,7 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = draft.aiModelName,
                                 onValueChange = { draft = draft.copy(aiModelName = it) },
-                                label = { Text("اسم النموذج (Model Name)") },
+                                label = { Text("اسم النموذج") },
                                 supportingText = {
                                     Text(
                                         if (isOpenRouter) {
@@ -1277,7 +1286,7 @@ fun SettingsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "القناة: quotes • افتراضياً الساعة 08:00 صباحاً",
+                                        text = if (!draft.quoteNotificationsEnabled) "متوقفة" else if (draft.useRandomTimeForQuotes) "في وقت عشوائي بين ${formatClock(draft.quoteRandomStartHour, 0)} و${formatClock(draft.quoteRandomEndHour, 0)}" else "كل يوم ${formatClock(draft.quoteNotificationHour, draft.quoteNotificationMinute)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1304,53 +1313,16 @@ fun SettingsScreen(
 
                                 if (draft.useRandomTimeForQuotes) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = draft.quoteRandomStartHour.toString(),
-                                            onValueChange = { v ->
-                                                val h = (v.toIntOrNull() ?: 7).coerceIn(0, 23)
-                                                draft = draft.copy(quoteRandomStartHour = h)
-                                            },
-                                            label = { Text("من الساعة") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
-                                        OutlinedTextField(
-                                            value = draft.quoteRandomEndHour.toString(),
-                                            onValueChange = { v ->
-                                                val h = (v.toIntOrNull() ?: 9).coerceIn(0, 23)
-                                                draft = draft.copy(quoteRandomEndHour = h)
-                                            },
-                                            label = { Text("إلى الساعة") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
+                                        TimeButton("من", draft.quoteRandomStartHour, 0, Modifier.weight(1f)) { h, _ ->
+                                            draft = draft.copy(quoteRandomStartHour = h)
+                                        }
+                                        TimeButton("إلى", draft.quoteRandomEndHour, 0, Modifier.weight(1f)) { h, _ ->
+                                            draft = draft.copy(quoteRandomEndHour = h)
+                                        }
                                     }
                                 } else {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = draft.quoteNotificationHour.toString(),
-                                            onValueChange = { v ->
-                                                val h = (v.toIntOrNull() ?: 8).coerceIn(0, 23)
-                                                draft = draft.copy(quoteNotificationHour = h)
-                                            },
-                                            label = { Text("الساعة (0-23)") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
-                                        OutlinedTextField(
-                                            value = draft.quoteNotificationMinute.toString(),
-                                            onValueChange = { v ->
-                                                val m = (v.toIntOrNull() ?: 0).coerceIn(0, 59)
-                                                draft = draft.copy(quoteNotificationMinute = m)
-                                            },
-                                            label = { Text("الدقيقة (0-59)") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
+                                    TimeButton("الوقت", draft.quoteNotificationHour, draft.quoteNotificationMinute, Modifier.fillMaxWidth()) { h, m ->
+                                        draft = draft.copy(quoteNotificationHour = h, quoteNotificationMinute = m)
                                     }
                                 }
 
@@ -1389,7 +1361,7 @@ fun SettingsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "القناة: contacts • افتراضياً الساعة 19:00 مساءً",
+                                        text = if (!draft.contactNotificationsEnabled) "متوقفة" else if (draft.useRandomTimeForContacts) "في وقت عشوائي بين ${formatClock(draft.contactRandomStartHour, 0)} و${formatClock(draft.contactRandomEndHour, 0)}" else "كل يوم ${formatClock(draft.contactNotificationHour, draft.contactNotificationMinute)}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1416,53 +1388,16 @@ fun SettingsScreen(
 
                                 if (draft.useRandomTimeForContacts) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = draft.contactRandomStartHour.toString(),
-                                            onValueChange = { v ->
-                                                val h = (v.toIntOrNull() ?: 19).coerceIn(0, 23)
-                                                draft = draft.copy(contactRandomStartHour = h)
-                                            },
-                                            label = { Text("من الساعة") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
-                                        OutlinedTextField(
-                                            value = draft.contactRandomEndHour.toString(),
-                                            onValueChange = { v ->
-                                                val h = (v.toIntOrNull() ?: 20).coerceIn(0, 23)
-                                                draft = draft.copy(contactRandomEndHour = h)
-                                            },
-                                            label = { Text("إلى الساعة") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
+                                        TimeButton("من", draft.contactRandomStartHour, 0, Modifier.weight(1f)) { h, _ ->
+                                            draft = draft.copy(contactRandomStartHour = h)
+                                        }
+                                        TimeButton("إلى", draft.contactRandomEndHour, 0, Modifier.weight(1f)) { h, _ ->
+                                            draft = draft.copy(contactRandomEndHour = h)
+                                        }
                                     }
                                 } else {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        OutlinedTextField(
-                                            value = draft.contactNotificationHour.toString(),
-                                            onValueChange = { v ->
-                                                val h = (v.toIntOrNull() ?: 19).coerceIn(0, 23)
-                                                draft = draft.copy(contactNotificationHour = h)
-                                            },
-                                            label = { Text("الساعة (0-23)") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
-                                        OutlinedTextField(
-                                            value = draft.contactNotificationMinute.toString(),
-                                            onValueChange = { v ->
-                                                val m = (v.toIntOrNull() ?: 0).coerceIn(0, 59)
-                                                draft = draft.copy(contactNotificationMinute = m)
-                                            },
-                                            label = { Text("الدقيقة (0-59)") },
-                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                            modifier = Modifier.weight(1f),
-                                            singleLine = true
-                                        )
+                                    TimeButton("الوقت", draft.contactNotificationHour, draft.contactNotificationMinute, Modifier.fillMaxWidth()) { h, m ->
+                                        draft = draft.copy(contactNotificationHour = h, contactNotificationMinute = m)
                                     }
                                 }
 
@@ -1501,7 +1436,7 @@ fun SettingsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "القناة: habits • تنبيه تشجيعي عند تجاوز حد الانقطاع",
+                                        text = if (!draft.habitAlertsEnabled) "متوقفة" else "تذكير تشجيعي ${formatClock(draft.habitAlertHour, draft.habitAlertMinute)} إذا انقطعت عن مهمة يومية",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -1512,6 +1447,10 @@ fun SettingsScreen(
                                 )
                             }
                             if (draft.habitAlertsEnabled) {
+                                HorizontalDivider()
+                                TimeButton("وقت التنبيه", draft.habitAlertHour, draft.habitAlertMinute, Modifier.fillMaxWidth()) { h, m ->
+                                    draft = draft.copy(habitAlertHour = h, habitAlertMinute = m)
+                                }
                                 FilledTonalButton(
                                     onClick = { viewModel.sendTestNotification(context, "habit") },
                                     modifier = Modifier.fillMaxWidth()
@@ -1525,19 +1464,6 @@ fun SettingsScreen(
                     }
                 }
 
-                // Save Button
-                item {
-                    Button(
-                        onClick = { viewModel.updateSettings(context, draft) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp)
-                            .testTag("save_settings_button"),
-                        shape = RoundedCornerShape(14.dp)
-                    ) {
-                        Text("حفظ وجدولة جميع الإعدادات", fontWeight = FontWeight.Bold)
-                    }
-                }
             }
         }
     }

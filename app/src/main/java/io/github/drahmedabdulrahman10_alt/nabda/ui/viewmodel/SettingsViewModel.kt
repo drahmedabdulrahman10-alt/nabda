@@ -46,11 +46,7 @@ class SettingsViewModel(
     fun updateSettings(context: Context, updated: UserSettings) {
         viewModelScope.launch {
             val result = repository.saveUserSettings(updated)
-            if (result.isSuccess) {
-                _saveMessage.value = "تم حفظ الإعدادات"
-            } else {
-                _saveMessage.value = "تعذّر حفظ الإعدادات"
-            }
+            if (result.isFailure) _saveMessage.value = "تعذّر حفظ الإعدادات"
         }
     }
 
@@ -67,7 +63,7 @@ class SettingsViewModel(
                         _saveMessage.value = msg
                     },
                     onFailure = { err ->
-                        _saveMessage.value = "فشل اختبار الاتصال: ${err.localizedMessage ?: "تحقق من مفتاح الـ API واسم النموذج"}"
+                        _saveMessage.value = "فشل اختبار الاتصال: ${err.localizedMessage ?: "تحقق من مفتاح الخدمة واسم النموذج"}"
                     }
                 )
             } finally {
