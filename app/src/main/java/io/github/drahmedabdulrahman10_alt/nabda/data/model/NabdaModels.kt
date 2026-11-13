@@ -163,6 +163,12 @@ data class UserSettings(
     val habitAlertMinute: Int = 30,
     /** Remind about a daily task once it has been missed this many of its days in a row. */
     val habitMissedDays: Int = 2,
+    /** Ring on the alarm volume, so it is heard even with notification sounds turned down. */
+    val loudFocus: Boolean = true,
+    val loudTasks: Boolean = true,
+    val loudQuotes: Boolean = false,
+    val loudContacts: Boolean = false,
+    val loudHabits: Boolean = false,
     val aiProvider: String = "GEMINI",
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",

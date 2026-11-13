@@ -1315,6 +1315,7 @@ fun SettingsScreen(
                                     }
                                 }
 
+                                LoudSwitch(draft.loudQuotes) { draft = draft.copy(loudQuotes = it) }
                                 FilledTonalButton(
                                     onClick = { viewModel.sendTestNotification(context, "quote") },
                                     modifier = Modifier.fillMaxWidth()
@@ -1390,6 +1391,7 @@ fun SettingsScreen(
                                     }
                                 }
 
+                                LoudSwitch(draft.loudContacts) { draft = draft.copy(loudContacts = it) }
                                 FilledTonalButton(
                                     onClick = { viewModel.sendTestNotification(context, "contact") },
                                     modifier = Modifier.fillMaxWidth()
@@ -1399,6 +1401,22 @@ fun SettingsScreen(
                                     Text("تجربة إشعار صلة الرحم الآن")
                                 }
                             }
+                        }
+                    }
+                }
+
+                // Sounds of focus sessions and task reminders.
+                item {
+                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("صوت التركيز والمهام", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "لكل نوع إشعار صوت مختلف. «يرن كالمنبّه» يُسمَع حتى لو كان صوت الإشعارات في الهاتف منخفضًا، لكن ليس في الوضع الصامت أو «عدم الإزعاج».",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            LoudSwitch(draft.loudFocus, label = "انتهاء جلسة التركيز والراحة يرن كالمنبّه") { draft = draft.copy(loudFocus = it) }
+                            LoudSwitch(draft.loudTasks, label = "تذكير المهام ومواعيد المهام اليومية يرن كالمنبّه") { draft = draft.copy(loudTasks = it) }
                         }
                     }
                 }
@@ -1459,6 +1477,7 @@ fun SettingsScreen(
                                         enabled = draft.habitMissedDays < 30
                                     ) { Icon(Icons.Default.Add, contentDescription = "أكثر") }
                                 }
+                                LoudSwitch(draft.loudHabits) { draft = draft.copy(loudHabits = it) }
                                 FilledTonalButton(
                                     onClick = { viewModel.sendTestNotification(context, "habit") },
                                     modifier = Modifier.fillMaxWidth()
@@ -1474,5 +1493,21 @@ fun SettingsScreen(
 
             }
         }
+    }
+}
+
+/** A switch that makes one kind of notification ring on the alarm volume. */
+@Composable
+private fun LoudSwitch(
+    checked: Boolean,
+    label: String = "يرن كالمنبّه حتى لو صوت الإشعارات منخفض",
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

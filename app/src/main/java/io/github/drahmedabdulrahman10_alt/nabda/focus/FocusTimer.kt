@@ -15,6 +15,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.R
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
+import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,7 +56,6 @@ object FocusTimer {
 
     private const val PREFS = "nabda_focus"
     private const val CHANNEL_RUNNING = "focus_running"
-    private const val CHANNEL_ALERTS = "focus_alerts"
     private const val NOTIFICATION_RUNNING = 9001
     private const val NOTIFICATION_ALERT = 9002
     private const val REQUEST_ALARM = 9003
@@ -174,14 +174,14 @@ object FocusTimer {
                 val done = (task?.pomodoroDone ?: (s.session - 1)) + 1
                 repository.updateTaskPomodoro(s.taskId, s.planned, done)
                 if (done >= s.planned) {
-                    alert(context, "أنهيت ${s.planned} من ${s.planned} جلسات", "«${s.title}» — أحسنت!")
+                    alert(context, NabdaChannels.Kind.FOCUS_END, "أنهيت ${s.planned} من ${s.planned} جلسات", "«${s.title}» — أحسنت!")
                     set(context, null)
                 } else {
                     startBreak(context, s.copy(session = done), counted = true)
                 }
             }
             FocusPhase.BREAK, FocusPhase.LONG_BREAK -> {
-                alert(context, "انتهت الراحة", "ابدأ الجلسة ${s.session + 1} من ${s.planned} لـ«${s.title}»")
+                alert(context, NabdaChannels.Kind.BREAK_END, "انتهت الراحة", "ابدأ الجلسة ${s.session + 1} من ${s.planned} لـ«${s.title}»")
                 set(context, s.copy(phase = FocusPhase.READY, endsAt = 0L, remainingMillis = 0L))
             }
             FocusPhase.READY -> Unit
@@ -192,7 +192,7 @@ object FocusTimer {
         val settings = settings(context)
         val long = counted && s.session % 4 == 0
         val millis = (if (long) settings.longBreakMinutes else settings.breakMinutes) * 60_000L
-        if (counted) alert(context, "انتهت الجلسة ${s.session} من ${s.planned}", "وقت الراحة: ${millis / 60_000} دقائق")
+        if (counted) alert(context, NabdaChannels.Kind.FOCUS_END, "انتهت الجلسة ${s.session} من ${s.planned}", "وقت الراحة: ${millis / 60_000} دقائق")
         set(context, s.copy(
             phase = if (long) FocusPhase.LONG_BREAK else FocusPhase.BREAK,
             endsAt = System.currentTimeMillis() + millis,
@@ -250,8 +250,7 @@ object FocusTimer {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannels(
             listOf(
-                NotificationChannel(CHANNEL_RUNNING, "مؤقت التركيز", NotificationManager.IMPORTANCE_LOW),
-                NotificationChannel(CHANNEL_ALERTS, "انتهاء جلسات التركيز", NotificationManager.IMPORTANCE_HIGH)
+                NotificationChannel(CHANNEL_RUNNING, "مؤقت التركيز", NotificationManager.IMPORTANCE_LOW)
             )
         )
     }
@@ -308,10 +307,11 @@ object FocusTimer {
         }
     }
 
-    private fun alert(context: Context, title: String, text: String) {
+    private fun alert(context: Context, kind: NabdaChannels.Kind, title: String, text: String) {
         if (!NabdaNotificationEngine.hasNotificationPermission(context)) return
         ensureChannels(context)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+        NabdaChannels.ensureCreated(context)
+        val notification = NotificationCompat.Builder(context, NabdaChannels.resolve(context, kind))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(text)

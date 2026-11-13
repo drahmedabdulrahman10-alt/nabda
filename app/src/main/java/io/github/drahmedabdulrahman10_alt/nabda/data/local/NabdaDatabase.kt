@@ -144,6 +144,11 @@ object SettingsJson {
         put("habitAlertHour", s.habitAlertHour.coerceIn(0, 23))
         put("habitAlertMinute", s.habitAlertMinute.coerceIn(0, 59))
         put("habitMissedDays", s.habitMissedDays.coerceIn(1, 30))
+        put("loudFocus", s.loudFocus)
+        put("loudTasks", s.loudTasks)
+        put("loudQuotes", s.loudQuotes)
+        put("loudContacts", s.loudContacts)
+        put("loudHabits", s.loudHabits)
         put("aiProvider", s.normalizedProvider())
         put("geminiApiKey", SecretBox.encrypt(s.geminiApiKey.trim().take(500)))
         put("openRouterApiKey", SecretBox.encrypt(s.openRouterApiKey.trim().take(500)))
@@ -191,6 +196,11 @@ object SettingsJson {
             habitAlertHour = o.optInt("habitAlertHour", d.habitAlertHour),
             habitAlertMinute = o.optInt("habitAlertMinute", d.habitAlertMinute),
             habitMissedDays = o.optInt("habitMissedDays", d.habitMissedDays).coerceIn(1, 30),
+            loudFocus = o.optBoolean("loudFocus", d.loudFocus),
+            loudTasks = o.optBoolean("loudTasks", d.loudTasks),
+            loudQuotes = o.optBoolean("loudQuotes", d.loudQuotes),
+            loudContacts = o.optBoolean("loudContacts", d.loudContacts),
+            loudHabits = o.optBoolean("loudHabits", d.loudHabits),
             aiProvider = o.optString("aiProvider", d.aiProvider),
             geminiApiKey = SecretBox.decrypt(o.optString("geminiApiKey", "")),
             openRouterApiKey = SecretBox.decrypt(o.optString("openRouterApiKey", "")),

@@ -68,23 +68,7 @@ object NabdaNotificationEngine {
     private const val KEY_FIXED_CODES = "fixed_codes"
     private const val KEY_TASK_CODES = "task_codes"
 
-    fun ensureChannelsCreated(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.createNotificationChannels(
-            listOf(
-                NotificationChannel(CHANNEL_QUOTES, "حكمة اليوم", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CHANNEL_CONTACTS, "تذكير صلة الرحم", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(CHANNEL_HABITS, "متابعة المهام اليومية", NotificationManager.IMPORTANCE_DEFAULT),
-                NotificationChannel(
-                    CHANNEL_FIXED_TASK_REMINDERS,
-                    "مواعيد المهام اليومية",
-                    NotificationManager.IMPORTANCE_HIGH
-                ),
-                NotificationChannel(CHANNEL_TASK_REMINDERS, "تذكير المهام", NotificationManager.IMPORTANCE_HIGH)
-            )
-        )
-    }
+    fun ensureChannelsCreated(context: Context) = NabdaChannels.ensureCreated(context)
 
     fun hasNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -109,7 +93,7 @@ object NabdaNotificationEngine {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, channelId)
+        val notification = NotificationCompat.Builder(context, NabdaChannels.resolve(context, channelId))
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)
             .setContentText(body)
@@ -229,6 +213,7 @@ object NabdaNotificationEngine {
         val repository = RepositoryModule.provideNabdaRepository(context)
         val settings = repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()
         val fixedTasks = repository.observeFixedTasks(LOCAL_USER_ID).first()
+        NabdaChannels.syncFromSettings(context, settings)
 
         scheduleSlot(
             context = context,
