@@ -169,6 +169,10 @@ data class UserSettings(
     val loudQuotes: Boolean = false,
     val loudContacts: Boolean = false,
     val loudHabits: Boolean = false,
+    /** "NABDA": a tone per kind (or the user's pick); "SYSTEM": the phone's notification sound for all. */
+    val soundMode: String = "NABDA",
+    /** Sounds the user picked, by NabdaChannels.Kind name; missing means Nabda's own tone. */
+    val customSounds: Map<String, String> = emptyMap(),
     val aiProvider: String = "GEMINI",
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",

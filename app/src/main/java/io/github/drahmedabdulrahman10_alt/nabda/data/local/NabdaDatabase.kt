@@ -149,6 +149,8 @@ object SettingsJson {
         put("loudQuotes", s.loudQuotes)
         put("loudContacts", s.loudContacts)
         put("loudHabits", s.loudHabits)
+        put("soundMode", s.soundMode)
+        put("customSounds", JSONObject(s.customSounds.filterValues { it.isNotBlank() }))
         put("aiProvider", s.normalizedProvider())
         put("geminiApiKey", SecretBox.encrypt(s.geminiApiKey.trim().take(500)))
         put("openRouterApiKey", SecretBox.encrypt(s.openRouterApiKey.trim().take(500)))
@@ -201,6 +203,8 @@ object SettingsJson {
             loudQuotes = o.optBoolean("loudQuotes", d.loudQuotes),
             loudContacts = o.optBoolean("loudContacts", d.loudContacts),
             loudHabits = o.optBoolean("loudHabits", d.loudHabits),
+            soundMode = o.optString("soundMode", d.soundMode),
+            customSounds = o.optJSONObject("customSounds")?.let { m -> m.keys().asSequence().associateWith { m.optString(it) } } ?: emptyMap(),
             aiProvider = o.optString("aiProvider", d.aiProvider),
             geminiApiKey = SecretBox.decrypt(o.optString("geminiApiKey", "")),
             openRouterApiKey = SecretBox.decrypt(o.optString("openRouterApiKey", "")),

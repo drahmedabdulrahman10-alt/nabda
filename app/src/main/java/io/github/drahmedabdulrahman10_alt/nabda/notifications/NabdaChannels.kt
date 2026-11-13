@@ -7,6 +7,7 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.github.drahmedabdulrahman10_alt.nabda.R
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 
@@ -14,6 +15,9 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
  * Notification channels, one pair per kind of notification so each has its own sound: a normal
  * one, and a "loud" one whose sound plays on the alarm stream, so it is heard even when the
  * phone's notification volume is down (not when the phone is silent or on do-not-disturb).
+ *
+ * Android fixes a channel's sound when it is created, so a channel's id includes a short key of
+ * its sound: picking another sound makes a new channel and the old one is deleted.
  */
 object NabdaChannels {
 
@@ -24,31 +28,53 @@ object NabdaChannels {
         FIXED_TASKS("fixed_task_reminders", "مواعيد المهام اليومية", R.raw.sound_task_bell, true),
         TASKS("task_reminders", "تذكير المهام", R.raw.sound_task_bell, true),
         FOCUS_END("focus_end", "انتهاء جلسة التركيز", R.raw.sound_focus_end, true),
-        BREAK_END("break_end", "انتهاء الراحة", R.raw.sound_break_end, true)
+        BREAK_END("break_end", "انتهاء الراحة", R.raw.sound_break_end, true);
+
+        /** The kind whose sound choice this one follows (daily-task times share the task reminder sound). */
+        val soundOwner: Kind get() = if (this == FIXED_TASKS) TASKS else this
     }
 
+    /** Kinds shown in settings for choosing a sound, in display order. */
+    val choosable = listOf(Kind.FOCUS_END, Kind.BREAK_END, Kind.TASKS, Kind.HABITS, Kind.QUOTES, Kind.CONTACTS)
+
     private const val PREFS = "nabda_sound"
+    private const val KEY_MODE = "mode"
     private val VIBRATION = longArrayOf(0, 250, 150, 250)
 
-    // Channels from before each kind had its own sound; Android cannot change a channel's sound.
+    // Channels from before each kind had its own sound.
     private val OLD_IDS = listOf("quotes", "contacts", "habits", "fixed_task_reminders", "task_reminders", "focus_alerts")
 
-    fun channelId(kind: Kind, loud: Boolean) = kind.baseId + if (loud) "_loud" else "_v2"
+    fun nabdaSound(context: Context, kind: Kind): Uri =
+        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${kind.soundOwner.soundRes}")
 
-    /** The channel to post on for a kind (or one of the old base ids), following the user's choice. */
-    fun resolve(context: Context, kind: Kind): String = channelId(kind, isLoud(context, kind))
+    /** The sound a kind plays now: the phone's for all, the user's pick, or Nabda's own tone. */
+    fun soundFor(context: Context, kind: Kind): Uri {
+        val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (p.getString(KEY_MODE, "NABDA") == "SYSTEM") return Settings.System.DEFAULT_NOTIFICATION_URI
+        return p.getString("sound_${kind.soundOwner.name}", null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
+            ?: nabdaSound(context, kind)
+    }
+
+    private fun soundKey(context: Context, kind: Kind): String {
+        val sound = soundFor(context, kind)
+        return if (sound == nabdaSound(context, kind)) "" else "_" + Integer.toHexString(sound.toString().hashCode())
+    }
+
+    fun channelId(context: Context, kind: Kind, loud: Boolean) =
+        kind.baseId + (if (loud) "_loud" else "_v2") + soundKey(context, kind)
+
+    /** The channel to post on for a kind (or one of the old base ids), following the user's choices. */
+    fun resolve(context: Context, kind: Kind): String = channelId(context, kind, isLoud(context, kind))
 
     fun resolve(context: Context, baseId: String): String =
         Kind.entries.firstOrNull { it.baseId == baseId }?.let { resolve(context, it) } ?: baseId
 
     fun isLoud(context: Context, kind: Kind): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, defaultLoud(kind))
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, kind.high)
 
-    private fun defaultLoud(kind: Kind) = kind.high
-
-    /** Copies the loud choices from the settings, where the user changes them. */
+    /** Copies the sound choices from the settings, where the user changes them, and updates the channels. */
     fun syncFromSettings(context: Context, s: UserSettings) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(Kind.QUOTES.name, s.loudQuotes)
             .putBoolean(Kind.CONTACTS.name, s.loudContacts)
             .putBoolean(Kind.HABITS.name, s.loudHabits)
@@ -56,25 +82,24 @@ object NabdaChannels {
             .putBoolean(Kind.TASKS.name, s.loudTasks)
             .putBoolean(Kind.FOCUS_END.name, s.loudFocus)
             .putBoolean(Kind.BREAK_END.name, s.loudFocus)
-            .apply()
+            .putString(KEY_MODE, s.soundMode)
+        choosable.forEach { kind -> edit.putString("sound_${kind.name}", s.customSounds[kind.name].orEmpty()) }
+        edit.commit()
+        ensureCreated(context)
     }
 
     fun ensureCreated(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        OLD_IDS.forEach { manager.deleteNotificationChannel(it) }
-        val channels = Kind.entries.flatMap { kind ->
+        val wanted = Kind.entries.flatMap { kind ->
             listOf(false, true).map { loud ->
-                val uri = Uri.parse(
-                    "${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${kind.soundRes}"
-                )
                 NotificationChannel(
-                    channelId(kind, loud),
+                    channelId(context, kind, loud),
                     if (loud) "${kind.nameAr} (يرن كالمنبّه)" else kind.nameAr,
                     if (kind.high || loud) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
                 ).apply {
                     setSound(
-                        uri,
+                        soundFor(context, kind),
                         AudioAttributes.Builder()
                             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                             .setUsage(if (loud) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
@@ -85,6 +110,12 @@ object NabdaChannels {
                 }
             }
         }
-        manager.createNotificationChannels(channels)
+        val wantedIds = wanted.mapTo(HashSet()) { it.id }
+        // Remove channels of an earlier sound choice (and the very first single-sound ones).
+        manager.notificationChannels
+            .map { it.id }
+            .filter { id -> id in OLD_IDS || (Kind.entries.any { id.startsWith(it.baseId + "_") } && id !in wantedIds) }
+            .forEach { manager.deleteNotificationChannel(it) }
+        manager.createNotificationChannels(wanted)
     }
 }

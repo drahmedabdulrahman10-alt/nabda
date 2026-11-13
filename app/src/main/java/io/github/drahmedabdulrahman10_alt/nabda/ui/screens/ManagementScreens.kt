@@ -62,6 +62,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.MusicNote
+import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
+import android.content.Intent
+import android.media.RingtoneManager
 import androidx.compose.material.icons.filled.Remove
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.daysLabel
 import kotlinx.coroutines.delay
@@ -1405,20 +1409,9 @@ fun SettingsScreen(
                     }
                 }
 
-                // Sounds of focus sessions and task reminders.
+                // Notification sounds: Nabda's tones, the user's picks, or the phone's sound for all.
                 item {
-                    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-                        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("صوت التركيز والمهام", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            Text(
-                                text = "لكل نوع إشعار صوت مختلف. «يرن كالمنبّه» يُسمَع حتى لو كان صوت الإشعارات في الهاتف منخفضًا، لكن ليس في الوضع الصامت أو «عدم الإزعاج».",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            LoudSwitch(draft.loudFocus, label = "انتهاء جلسة التركيز والراحة يرن كالمنبّه") { draft = draft.copy(loudFocus = it) }
-                            LoudSwitch(draft.loudTasks, label = "تذكير المهام ومواعيد المهام اليومية يرن كالمنبّه") { draft = draft.copy(loudTasks = it) }
-                        }
-                    }
+                    NotificationSoundsCard(draft = draft, onChange = { draft = it })
                 }
 
                 // 5. Missed Habit Alerts Card
@@ -1509,5 +1502,101 @@ private fun LoudSwitch(
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Switch(checked = checked, onCheckedChange = onChange)
+    }
+}
+
+/** Chooses the sound of each kind of notification, and whether focus and task reminders ring loudly. */
+@Composable
+private fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings) -> Unit) {
+    val context = LocalContext.current
+    val systemMode = draft.soundMode == "SYSTEM"
+    var picking by remember { mutableStateOf<NabdaChannels.Kind?>(null) }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val kind = picking ?: return@rememberLauncherForActivityResult
+        picking = null
+        if (result.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
+        @Suppress("DEPRECATION")
+        val uri = result.data?.getParcelableExtra<android.net.Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            ?: return@rememberLauncherForActivityResult
+        onChange(draft.copy(customSounds = draft.customSounds + (kind.name to uri.toString())))
+    }
+
+    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("أصوات الإشعارات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                listOf("NABDA" to "أصوات نَبضة", "SYSTEM" to "صوت الهاتف للكل").forEachIndexed { index, (mode, label) ->
+                    SegmentedButton(
+                        selected = draft.soundMode == mode,
+                        onClick = { onChange(draft.copy(soundMode = mode)) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
+                    ) { Text(label) }
+                }
+            }
+            if (systemMode) {
+                Text(
+                    "كل الإشعارات بصوت إشعارات الهاتف.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    "اضغط على أي نوع لتختار له نغمة من نغمات الهاتف.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                NabdaChannels.choosable.forEach { kind ->
+                    val picked = draft.customSounds[kind.name]?.takeIf { it.isNotBlank() }
+                    val soundName = remember(picked) {
+                        picked?.let {
+                            runCatching {
+                                RingtoneManager.getRingtone(context, android.net.Uri.parse(it))?.getTitle(context)
+                            }.getOrNull()
+                        } ?: "نغمة نَبضة"
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable {
+                                picking = kind
+                                picker.launch(
+                                    Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION or RingtoneManager.TYPE_ALARM)
+                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, kind.nameAr)
+                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                        .putExtra(
+                                            RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                                            picked?.let(android.net.Uri::parse)
+                                        )
+                                )
+                            }
+                            .padding(vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(kind.nameAr, style = MaterialTheme.typography.bodyMedium)
+                            Text(soundName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        }
+                        if (picked != null) {
+                            TextButton(onClick = { onChange(draft.copy(customSounds = draft.customSounds - kind.name)) }) {
+                                Text("نغمة نَبضة")
+                            }
+                        }
+                    }
+                }
+            }
+            HorizontalDivider()
+            Text(
+                "«يرن كالمنبّه» يُسمَع حتى لو كان صوت الإشعارات في الهاتف منخفضًا، لكن ليس في الوضع الصامت أو «عدم الإزعاج».",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            LoudSwitch(draft.loudFocus, label = "انتهاء جلسة التركيز والراحة يرن كالمنبّه") { onChange(draft.copy(loudFocus = it)) }
+            LoudSwitch(draft.loudTasks, label = "تذكير المهام ومواعيد المهام اليومية يرن كالمنبّه") { onChange(draft.copy(loudTasks = it)) }
+        }
     }
 }
