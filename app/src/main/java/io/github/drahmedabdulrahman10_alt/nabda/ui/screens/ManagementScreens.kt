@@ -2,7 +2,6 @@ package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import android.Manifest
 import android.os.Build
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -73,6 +72,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -118,7 +118,6 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
 fun FixedTasksScreen(
     uiState: UiState<DailyScreenData>,
     viewModel: DailyTasksViewModel,
-    onBackToToday: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val notifier = LocalNotifier.current
@@ -229,8 +228,8 @@ fun FixedTasksScreen(
         var title by remember(target) { mutableStateOf(target?.title.orEmpty()) }
         var thresholdStr by remember(target) { mutableStateOf((target?.missedDaysThreshold ?: 5).toString()) }
         var reminderEnabled by remember(target) { mutableStateOf(target?.reminderEnabled ?: true) }
-        var hourStr by remember(target) { mutableStateOf((target?.reminderHour ?: 7).toString()) }
-        var minuteStr by remember(target) { mutableStateOf((target?.reminderMinute ?: 0).toString()) }
+        var hour by remember(target) { mutableIntStateOf((target?.reminderHour ?: 7).coerceIn(0, 23)) }
+        var minute by remember(target) { mutableIntStateOf((target?.reminderMinute ?: 0).coerceIn(0, 59)) }
         var weekDays by remember(target) { mutableStateOf(target?.weekDays ?: FixedTask.EVERY_DAY) }
 
         AlertDialog(
@@ -296,12 +295,12 @@ fun FixedTasksScreen(
                     if (reminderEnabled) {
                         TimeButton(
                             "وقت التذكير",
-                            (hourStr.toIntOrNull() ?: 7).coerceIn(0, 23),
-                            (minuteStr.toIntOrNull() ?: 0).coerceIn(0, 59),
+                            hour,
+                            minute,
                             Modifier.fillMaxWidth()
                         ) { h, m ->
-                            hourStr = h.toString()
-                            minuteStr = m.toString()
+                            hour = h
+                            minute = m
                         }
                     }
                 }
@@ -310,8 +309,6 @@ fun FixedTasksScreen(
                 Button(
                     onClick = {
                         val threshold = (thresholdStr.toIntOrNull() ?: 5).coerceIn(1, 365)
-                        val hour = (hourStr.toIntOrNull() ?: 7).coerceIn(0, 23)
-                        val minute = (minuteStr.toIntOrNull() ?: 0).coerceIn(0, 59)
                         if (target == null) {
                             viewModel.addFixedTask(
                                 title = title,
@@ -436,7 +433,6 @@ private fun repeatLabel(habit: FixedTask): String =
 fun ContactsScreen(
     uiState: UiState<DailyScreenData>,
     viewModel: DailyTasksViewModel,
-    onBackToToday: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val notifier = LocalNotifier.current
@@ -661,7 +657,6 @@ fun ContactsScreen(
 fun QuotesScreen(
     uiState: UiState<DailyScreenData>,
     viewModel: DailyTasksViewModel,
-    onBackToToday: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val notifier = LocalNotifier.current
@@ -848,7 +843,6 @@ fun SettingsScreen(
     saveMessage: String?,
     onClearMessage: () -> Unit,
     viewModel: SettingsViewModel,
-    onBackToToday: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -883,13 +877,13 @@ fun SettingsScreen(
             LaunchedEffect(draft) {
                 if (draft != current) {
                     delay(400)
-                    viewModel.updateSettings(context, draft)
+                    viewModel.updateSettings(draft)
                 }
             }
             val latestDraft by rememberUpdatedState(draft)
             val latestSaved by rememberUpdatedState(current)
             DisposableEffect(Unit) {
-                onDispose { if (latestDraft != latestSaved) viewModel.updateSettings(context, latestDraft) }
+                onDispose { if (latestDraft != latestSaved) viewModel.updateSettings(latestDraft) }
             }
             var showApiKey by remember { mutableStateOf(false) }
 
@@ -993,7 +987,7 @@ fun SettingsScreen(
                                         selected = draft.themeMode == mode,
                                         onClick = {
                                             draft = draft.copy(themeMode = mode)
-                                            viewModel.updateSettings(context, draft)
+                                            viewModel.updateSettings(draft)
                                         },
                                         shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
                                         modifier = Modifier.testTag("theme_mode_$mode")
@@ -1026,7 +1020,7 @@ fun SettingsScreen(
                                             selected = AppTheme.fromId(draft.colorTheme) == theme,
                                             onClick = {
                                                 draft = draft.copy(colorTheme = theme.name)
-                                                viewModel.updateSettings(context, draft)
+                                                viewModel.updateSettings(draft)
                                             },
                                             modifier = Modifier.weight(1f)
                                         )

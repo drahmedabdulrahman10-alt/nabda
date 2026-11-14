@@ -185,14 +185,10 @@ data class UserSettings(
     }
 }
 
-enum class GoalTimeframe(
-    val labelAr: String,
-    val tabLabelAr: String,
-    val sortOrder: Int
-) {
-    YEARLY("أهداف سنوية", "أهداف السنة", 0),
-    QUARTERLY("أهداف فترة", "أهداف فترة", 1),
-    MONTHLY("أهداف شهرية", "أهداف الشهر", 2);
+enum class GoalTimeframe(val sortOrder: Int) {
+    YEARLY(0),
+    QUARTERLY(1),
+    MONTHLY(2);
 
     companion object {
         fun fromString(value: String?): GoalTimeframe {

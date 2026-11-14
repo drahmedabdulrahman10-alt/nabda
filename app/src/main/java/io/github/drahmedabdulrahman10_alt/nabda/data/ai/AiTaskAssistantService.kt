@@ -19,7 +19,7 @@ data class ParsedTaskDto(
 )
 
 /**
- * AI Assistant service supporting both Google AI Studio (Gemini) and OpenRouter
+ * AI assistant service supporting both Gemini and OpenRouter
  * to parse natural language or voice-dictated Arabic text into prioritized daily tasks.
  */
 class AiTaskAssistantService {
@@ -56,7 +56,7 @@ class AiTaskAssistantService {
         }
 
         if (apiKey.isEmpty()) {
-            val providerName = if (provider == PROVIDER_OPENROUTER) "OpenRouter" else "Google AI Studio (Gemini)"
+            val providerName = if (provider == PROVIDER_OPENROUTER) "OpenRouter" else "Gemini"
             return@withContext Result.failure(
                 IllegalStateException("مفتاح الخدمة لـ $providerName غير مُدخل. يرجى إضافته من شاشة الإعدادات أولاً.")
             )

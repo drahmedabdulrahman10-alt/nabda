@@ -1,8 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,13 +26,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.TrackChanges
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -46,7 +40,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -55,13 +48,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -109,7 +100,6 @@ fun GoalsScreen(
     statusBanner: String?,
     onClearStatusBanner: () -> Unit,
     viewModel: GoalsViewModel,
-    onBack: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val notifier = io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier.current
@@ -308,7 +298,6 @@ fun GoalsScreen(
             .orEmpty()
         AddOrEditGoalDialog(
             initialGoal = editingGoal,
-            defaultTimeframe = GoalTimeframe.MONTHLY,
             existingPeriods = periods,
             onDismiss = {
                 showAddOrEditDialog = false
@@ -709,7 +698,6 @@ internal fun SendStepToDaySheet(
 @Composable
 private fun AddOrEditGoalDialog(
     initialGoal: Goal?,
-    defaultTimeframe: GoalTimeframe,
     existingPeriods: List<String>,
     onDismiss: () -> Unit,
     onSave: (
@@ -735,7 +723,7 @@ private fun AddOrEditGoalDialog(
     var title by remember { mutableStateOf(initialGoal?.title ?: "") }
     var description by remember { mutableStateOf(initialGoal?.description ?: "") }
     var showNote by remember { mutableStateOf(!initialGoal?.description.isNullOrBlank()) }
-    var timeframe by remember { mutableStateOf(initialGoal?.timeframeEnum ?: defaultTimeframe) }
+    var timeframe by remember { mutableStateOf(initialGoal?.timeframeEnum ?: GoalTimeframe.MONTHLY) }
     // A month or year goal names its period by itself; only "فترة أخرى" asks for a name.
     var customPeriod by remember {
         mutableStateOf(

@@ -43,7 +43,7 @@ class SettingsViewModel(
             initialValue = UiState.Loading
         )
 
-    fun updateSettings(context: Context, updated: UserSettings) {
+    fun updateSettings(updated: UserSettings) {
         viewModelScope.launch {
             val result = repository.saveUserSettings(updated)
             if (result.isFailure) _saveMessage.value = "تعذّر حفظ الإعدادات"
@@ -55,7 +55,7 @@ class SettingsViewModel(
         viewModelScope.launch {
             _isTestingAiConnection.value = true
             try {
-                // Save current draft first so Firestore has the latest keys/provider
+                // Save the draft first so the test uses the latest key and provider
                 repository.saveUserSettings(draftSettings)
                 val result = aiService.testConnection(draftSettings)
                 result.fold(

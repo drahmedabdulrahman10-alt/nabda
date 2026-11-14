@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTaskDayOrder
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
-import io.github.drahmedabdulrahman10_alt.nabda.data.ai.BulkScheduleJsonImporter
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
@@ -56,7 +55,6 @@ data class DayChipUi(
 
 data class DailyScreenData(
     val selectedDayId: String = "",
-    val selectedDate: Date = Date(),
     val weekDays: List<DayChipUi> = emptyList(),
     val isToday: Boolean = true,
     val gregorianHeader: String = "",
@@ -75,8 +73,7 @@ data class DailyScreenData(
     val overdueTasks: List<DailyTask> = emptyList(),
     val overallProgressFraction: Float = 0f,
     val completedCount: Int = 0,
-    val totalCount: Int = 0,
-    val userSettings: UserSettings = UserSettings()
+    val totalCount: Int = 0
 )
 
 class DailyTasksViewModel(
@@ -89,7 +86,6 @@ class DailyTasksViewModel(
 
     private val todayId = MutableStateFlow(dayIdOf(Date()))
     private val _selectedDayId = MutableStateFlow(todayId.value)
-    val selectedDayId: StateFlow<String> = _selectedDayId.asStateFlow()
 
     private val _statusBannerMessage = MutableStateFlow<String?>(null)
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
@@ -181,33 +177,7 @@ class DailyTasksViewModel(
         _aiDialogError.value = null
     }
 
-    // --- AI-assisted creation and bulk import ---
-
-    fun importBulkScheduleJson(rawJson: String, onSuccessCloseDialog: () -> Unit) {
-        val parsedDays = BulkScheduleJsonImporter.parseScheduleJson(rawJson).getOrElse { err ->
-            _aiDialogError.value = err.localizedMessage ?: "النص المنسوخ غير صالح."
-            return
-        }
-        viewModelScope.launch {
-            _isAiParsing.value = true
-            _aiDialogError.value = null
-            try {
-                repository.importScheduleFromJson(parsedDays).fold(
-                    onSuccess = { summary ->
-                        summary.firstImportedDayId?.takeIf { it.isNotBlank() }?.let { _selectedDayId.value = it }
-                        _statusBannerMessage.value =
-                            "تم استيراد ${summary.tasksCreated} مهمة على ${summary.daysProcessed} أيام"
-                        onSuccessCloseDialog()
-                    },
-                    onFailure = { err ->
-                        _aiDialogError.value = err.localizedMessage ?: "تعذّر حفظ الجدول."
-                    }
-                )
-            } finally {
-                _isAiParsing.value = false
-            }
-        }
-    }
+    // --- AI-assisted creation ---
 
     fun addTasksViaAi(userInput: String, onSuccessCloseDialog: (Int) -> Unit) {
         if (userInput.isBlank() || _isAiParsing.value) return
@@ -500,7 +470,6 @@ class DailyTasksViewModel(
 
         return DailyScreenData(
             selectedDayId = selectedDayId,
-            selectedDate = dayDate,
             weekDays = weekDays,
             isToday = selectedDayId == todayDayId,
             gregorianHeader = ArabicCalendarUtils.formatGregorianArabic(dayDate),
@@ -516,8 +485,7 @@ class DailyTasksViewModel(
             overdueTasks = overdue,
             overallProgressFraction = if (total > 0) completed.toFloat() / total else 0f,
             completedCount = completed,
-            totalCount = total,
-            userSettings = userSettings
+            totalCount = total
         )
     }
 
