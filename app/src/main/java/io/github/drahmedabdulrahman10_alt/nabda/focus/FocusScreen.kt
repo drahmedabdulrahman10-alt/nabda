@@ -164,9 +164,11 @@ private fun Running(s: FocusState) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(s) {
-        while (true) {
-            now = System.currentTimeMillis()
+        now = System.currentTimeMillis()
+        // Only a running phase counts down; paused or waiting shows a fixed time.
+        while (s.endsAt != 0L) {
             delay(250)
+            now = System.currentTimeMillis()
         }
     }
     val remaining = s.remaining(now)

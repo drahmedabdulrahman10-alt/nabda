@@ -1,5 +1,8 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -1527,11 +1530,14 @@ private fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings)
                 )
                 NabdaChannels.choosable.forEach { kind ->
                     val picked = draft.customSounds[kind.name]?.takeIf { it.isNotBlank() }
-                    val soundName = remember(picked) {
-                        picked?.let {
-                            runCatching {
-                                RingtoneManager.getRingtone(context, android.net.Uri.parse(it))?.getTitle(context)
-                            }.getOrNull()
+                    // Reading a ringtone title touches the media store, so do it off the main thread.
+                    val soundName by produceState("نغمة نَبضة", picked) {
+                        value = picked?.let {
+                            withContext(Dispatchers.IO) {
+                                runCatching {
+                                    RingtoneManager.getRingtone(context, android.net.Uri.parse(it))?.getTitle(context)
+                                }.getOrNull()
+                            }
                         } ?: "نغمة نَبضة"
                     }
                     Row(

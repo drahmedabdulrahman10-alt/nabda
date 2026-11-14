@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTaskDayOrder
 import io.github.drahmedabdulrahman10_alt.nabda.util.calendarDaysLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import android.util.Log
@@ -249,6 +250,7 @@ class WeeksDashboardViewModel(
                 tasksByDateKey.getOrPut(resolvedKey) { mutableListOf() }.add(task)
             }
         }
+        tasksByDateKey.values.forEach { it.sortWith(DailyTaskDayOrder) }
 
         val weekSummaries = weeks.map { week ->
             val weekDays = (daysByWeek[week.id] ?: emptyList()).sortedBy { it.date?.toDate()?.time ?: 0L }

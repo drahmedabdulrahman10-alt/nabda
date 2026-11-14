@@ -14,8 +14,6 @@ import java.util.Locale
  */
 object ArabicCalendarUtils {
 
-    private val arabicLocale = Locale("ar")
-
     private val hijriMonths = arrayOf(
         "محرّم",
         "صفر",
@@ -192,16 +190,14 @@ object ArabicCalendarUtils {
      * Deterministic Week document ID scoped to userId and Saturday start date.
      */
     fun buildWeekId(userId: String, saturdayStart: Date): String {
-        val safeUid = userId.replace(Regex("[^a-zA-Z0-9_\\-]"), "").take(40)
-        return "wk_${safeUid}_${formatDateKey(saturdayStart)}"
+        return "wk_${safeUserId(userId)}_${formatDateKey(saturdayStart)}"
     }
 
     /**
      * Deterministic Day document ID scoped to userId and day date.
      */
     fun buildDayId(userId: String, dayDate: Date): String {
-        val safeUid = userId.replace(Regex("[^a-zA-Z0-9_\\-]"), "").take(40)
-        return "dy_${safeUid}_${formatDateKey(dayDate)}"
+        return "dy_${safeUserId(userId)}_${formatDateKey(dayDate)}"
     }
 
     /**

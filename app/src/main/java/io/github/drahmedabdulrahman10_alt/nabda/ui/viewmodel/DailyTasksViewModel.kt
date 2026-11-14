@@ -35,7 +35,6 @@ data class FixedTaskStatusUi(
     val fixedTask: FixedTask,
     val isCompletedOnSelectedDay: Boolean,
     val currentStreakDays: Int,
-    val consecutiveMissedDays: Int,
     val isWarningActive: Boolean
 )
 
@@ -410,23 +409,10 @@ class DailyTasksViewModel(
                 cursor.add(Calendar.DAY_OF_YEAR, -1)
             }
 
-            var missed = 0
-            val habitStart = habit.startDate?.let { ArabicCalendarUtils.startOfDay(it.toDate()).time } ?: 0L
-            cursor.time = now
-            for (step in 0 until 400) {
-                if (missed >= 60 || cursor.timeInMillis < habitStart) break
-                if (habit.isScheduledOn(cursor.time)) {
-                    if ((prefix + ArabicCalendarUtils.dateKey(cursor)) in doneDays) break
-                    missed++
-                }
-                cursor.add(Calendar.DAY_OF_YEAR, -1)
-            }
-
             FixedTaskStatusUi(
                 fixedTask = habit,
                 isCompletedOnSelectedDay = doneOnSelected,
                 currentStreakDays = streak,
-                consecutiveMissedDays = missed,
                 isWarningActive = habit.missedDaysBefore(now, doneDays, currentUserId) >= userSettings.habitMissedDays
             )
         }

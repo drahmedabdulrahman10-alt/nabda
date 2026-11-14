@@ -345,14 +345,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             days as List<Day>
         }.flowOn(Dispatchers.Default)
 
-    override fun observeTasks(userId: String): Flow<List<DailyTask>> =
-        tasks.filterNotNull().map { list ->
-            list.sortedWith(
-                compareBy<DailyTask> { it.isCompleted }
-                    .thenBy { it.priorityEnum.sortOrder }
-                    .thenByDescending { it.createdAt?.millis ?: 0L }
-            )
-        }.flowOn(Dispatchers.Default)
+    // Unsorted: each screen orders tasks its own way (DailyTaskDayOrder for a day).
+    override fun observeTasks(userId: String): Flow<List<DailyTask>> = tasks.filterNotNull()
 
     override fun observeFixedTasks(userId: String): Flow<List<FixedTask>> =
         fixedTasks.filterNotNull().map { list -> list.sortedBy { it.order } }
