@@ -80,7 +80,7 @@ class AiTaskAssistantService {
                 Result.success(parsedTasks)
             }
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(friendlyError(e), e))
         }
     }
 
@@ -95,10 +95,10 @@ class AiTaskAssistantService {
                 val providerLabel = if (settings.normalizedProvider() == PROVIDER_OPENROUTER) {
                     "OpenRouter"
                 } else {
-                    "Google Gemini"
+                    "Gemini"
                 }
                 Result.success(
-                    "تم الاتصال بنجاح عبر $providerLabel (${settings.aiModelName.ifBlank { DEFAULT_GEMINI_MODEL }}) • استجابة تجريبية: ${tasks.firstOrNull()?.title ?: "جاهز"} "
+                    "تم الاتصال بنجاح عبر $providerLabel (${settings.aiModelName.ifBlank { DEFAULT_GEMINI_MODEL }}) • استجابة تجريبية: ${tasks.firstOrNull()?.title ?: "جاهز"}"
                 )
             },
             onFailure = { err ->
@@ -265,7 +265,7 @@ class AiTaskAssistantService {
                 } catch (ignored: Exception) {
                     responseBody.take(200)
                 }
-                throw IllegalStateException("خطأ من الخادم ($status): $friendlyError")
+                throw AiHttpException(status, friendlyError)
             }
 
             return responseBody
@@ -306,4 +306,23 @@ class AiTaskAssistantService {
         }
         return results
     }
+}
+
+/** The AI service answered with an HTTP error. [detail] is the service's own text, kept for logs only. */
+private class AiHttpException(val status: Int, detail: String) : Exception("HTTP $status: $detail")
+
+/** A short Arabic message for an AI call failure, instead of the raw (often English) system text. */
+private fun friendlyError(e: Throwable): String = when (e) {
+    is java.net.UnknownHostException, is java.net.ConnectException, is java.net.NoRouteToHostException ->
+        "لا يوجد اتصال بالإنترنت."
+    is java.net.SocketTimeoutException -> "انتهت مهلة الاتصال، جرّب مرة أخرى."
+    is AiHttpException -> when (e.status) {
+        400 -> "الخدمة رفضت الطلب. تأكد من اسم النموذج."
+        401, 403 -> "مفتاح الخدمة غير صحيح أو غير مفعّل."
+        404 -> "اسم النموذج غير صحيح."
+        429 -> "تجاوزت حد الاستخدام، جرّب بعد قليل."
+        else -> "خطأ من الخدمة (${e.status})، جرّب بعد قليل."
+    }
+    is org.json.JSONException -> "رد غير مفهوم من الخدمة."
+    else -> e.message?.takeIf { msg -> msg.any { it in '؀'..'ۿ' } } ?: "تعذّر الاتصال بالخدمة."
 }

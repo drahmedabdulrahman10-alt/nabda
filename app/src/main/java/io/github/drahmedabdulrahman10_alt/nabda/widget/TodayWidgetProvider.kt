@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.widget
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -25,7 +27,6 @@ import androidx.compose.ui.graphics.toArgb
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Date
-import java.util.Locale
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -118,7 +119,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 when {
                     index == rows.lastIndex && hiddenUnfinished > 0 -> {
                         // More unfinished tasks than rows: the last row opens the app instead.
-                        views.setTextViewText(row.text, "و${hiddenUnfinished + 1} مهام أخرى…")
+                        views.setTextViewText(row.text, "و${tasksLabel(hiddenUnfinished + 1)} أخرى…")
                         views.setTextColor(row.text, secondary)
                         views.setViewVisibility(row.tag, View.GONE)
                         views.setViewVisibility(row.dot, View.GONE)
@@ -174,7 +175,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 TaskPriority.LOW -> "لاحقًا"
                 TaskPriority.MEDIUM -> null
             }
-            val time = task.reminderMinuteOfDay?.let { formatMinuteOfDay(it) }
+            val time = task.reminderMinuteOfDay?.let { formatClock(it) }
             val tag = listOfNotNull(label, time).joinToString(" · ")
             if (tag.isEmpty()) {
                 views.setViewVisibility(row.tag, View.GONE)
@@ -207,12 +208,6 @@ class TodayWidgetProvider : AppWidgetProvider() {
             val colors = if (night) theme.dark else theme.light
             views.setColorStateList(R.id.widget_add, "setBackgroundTintList", ColorStateList.valueOf(colors.primary.toArgb()))
             views.setInt(R.id.widget_add, "setColorFilter", colors.onPrimary.toArgb())
-        }
-
-        private fun formatMinuteOfDay(minuteOfDay: Int): String {
-            val hour = minuteOfDay / 60
-            val hour12 = if (hour % 12 == 0) 12 else hour % 12
-            return "%d:%02d %s".format(Locale.US, hour12, minuteOfDay % 60, if (hour < 12) "ص" else "م")
         }
 
         private fun toggle(context: Context, requestCode: Int, taskId: String): PendingIntent =

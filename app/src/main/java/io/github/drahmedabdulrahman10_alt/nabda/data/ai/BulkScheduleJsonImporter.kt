@@ -147,9 +147,9 @@ object BulkScheduleJsonImporter {
 
     private fun parseFlexiblePriority(raw: String): TaskPriority {
         return when (raw.trim().uppercase()) {
-            "HIGH", "مرتفعة", "عالية", "ضروري", "عاجل", "1" -> TaskPriority.HIGH
-            "LOW", "منخفضة", "عادي", "بسيطة", "3" -> TaskPriority.LOW
-            "MEDIUM", "متوسطة", "متوسط", "2" -> TaskPriority.MEDIUM
+            "HIGH", "مهمة", "مرتفعة", "عالية", "ضروري", "عاجل", "1" -> TaskPriority.HIGH
+            "LOW", "لاحقًا", "لاحقا", "منخفضة", "بسيطة", "3" -> TaskPriority.LOW
+            "MEDIUM", "عادية", "عادي", "متوسطة", "متوسط", "2" -> TaskPriority.MEDIUM
             else -> TaskPriority.fromString(raw)
         }
     }

@@ -1,5 +1,8 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatCountdown
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import android.app.TimePickerDialog
 import androidx.compose.material.icons.filled.Timer
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
@@ -114,7 +117,6 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.FixedTaskStatusUi
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.PinnedContactStatusUi
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
 import java.util.Calendar
-import java.util.Locale
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -242,7 +244,7 @@ fun TodayScreen(
                         onCarryOver = {
                             val moved = data.overdueTasks
                             viewModel.moveTasksToToday(moved)
-                            notifier.show("تم ترحيل ${moved.size} مهام إلى اليوم") { viewModel.restoreTasks(moved) }
+                            notifier.show("تم ترحيل ${tasksLabel(moved.size)} إلى اليوم") { viewModel.restoreTasks(moved) }
                         }
                     )
                 }
@@ -650,7 +652,7 @@ private fun OverdueBanner(dayId: String, count: Int, onCarryOver: () -> Unit) {
             modifier = Modifier.padding(start = 12.dp)
         ) {
             Text(
-                text = "لديك $count مهام غير منجزة من الأيام السابقة",
+                text = "لديك ${tasksLabel(count)} غير منجزة من الأيام السابقة",
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
@@ -802,7 +804,7 @@ private fun TaskRow(
                     )
                     if (task.pomodoroPlanned > 0 || task.pomodoroDone > 0) {
                         Text(
-                            text = "⏱ ${task.pomodoroDone} من ${maxOf(task.pomodoroPlanned, task.pomodoroDone)} جلسات",
+                            text = "⏱ ${task.pomodoroDone}/${maxOf(task.pomodoroPlanned, task.pomodoroDone)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -818,7 +820,7 @@ private fun TaskRow(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = formatMinuteOfDay(reminder),
+                        text = formatClock(reminder),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -899,24 +901,10 @@ private fun DailyChips(items: List<FixedTaskStatusUi>, onToggle: (FixedTaskStatu
     }
 }
 
-/** "3:30 م" style time for a minute of the day. */
-private fun formatMinuteOfDay(minuteOfDay: Int): String {
-    val hour = minuteOfDay / 60
-    val minute = minuteOfDay % 60
-    val hour12 = if (hour % 12 == 0) 12 else hour % 12
-    return "%d:%02d %s".format(Locale.US, hour12, minute, if (hour < 12) "ص" else "م")
-}
-
 private fun TaskPriority.next(): TaskPriority = when (this) {
     TaskPriority.MEDIUM -> TaskPriority.HIGH
     TaskPriority.HIGH -> TaskPriority.LOW
     TaskPriority.LOW -> TaskPriority.MEDIUM
-}
-
-private fun TaskPriority.shortLabel(): String = when (this) {
-    TaskPriority.HIGH -> "مهمة"
-    TaskPriority.MEDIUM -> "عادية"
-    TaskPriority.LOW -> "لاحقًا"
 }
 
 @Composable
@@ -973,7 +961,7 @@ private fun QuickAddBar(
                             .clickable { priority = priority.next() }
                             .heightIn(min = 40.dp)
                             .padding(horizontal = 8.dp)
-                            .semantics { contentDescription = "الأولوية: ${priority.shortLabel()}" }
+                            .semantics { contentDescription = "الأولوية: ${priority.labelAr}" }
                     ) {
                         Box(
                             modifier = Modifier
@@ -981,7 +969,7 @@ private fun QuickAddBar(
                                 .background(priorityColor(priority), CircleShape)
                         )
                         Spacer(Modifier.width(6.dp))
-                        Text(priority.shortLabel(), style = MaterialTheme.typography.labelMedium)
+                        Text(priority.labelAr, style = MaterialTheme.typography.labelMedium)
                     }
                 },
                 trailingIcon = {
@@ -1048,7 +1036,7 @@ internal fun TaskEditSheet(
             FilterChip(
                 selected = reminder != null,
                 onClick = pickTime,
-                label = { Text(reminder?.let { "تذكير ${formatMinuteOfDay(it)}" } ?: "إضافة تذكير") },
+                label = { Text(reminder?.let { "تذكير ${formatClock(it)}" } ?: "إضافة تذكير") },
                 leadingIcon = {
                     Icon(
                         Icons.Default.NotificationsNone,
@@ -1076,7 +1064,7 @@ internal fun TaskEditSheet(
                     FilterChip(
                         selected = priority == option,
                         onClick = { priority = option },
-                        label = { Text(option.shortLabel()) },
+                        label = { Text(option.labelAr) },
                         leadingIcon = {
                             Box(
                                 modifier = Modifier
@@ -1172,7 +1160,7 @@ private fun FocusBanner(state: io.github.drahmedabdulrahman10_alt.nabda.focus.Fo
             Text(
                 text = when {
                     state.phase == io.github.drahmedabdulrahman10_alt.nabda.focus.FocusPhase.READY -> "الراحة انتهت"
-                    else -> "%d:%02d".format(Locale.US, remaining / 60_000, (remaining / 1000) % 60) +
+                    else -> formatCountdown(remaining) +
                         if (state.isPaused) " • متوقف" else ""
                 },
                 fontWeight = FontWeight.Bold,

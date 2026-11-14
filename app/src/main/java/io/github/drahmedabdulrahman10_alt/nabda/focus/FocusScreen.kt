@@ -1,5 +1,8 @@
 package io.github.drahmedabdulrahman10_alt.nabda.focus
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.minutesLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.sessionsLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatCountdown
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -120,7 +123,7 @@ private fun PlanSessions(task: DailyTask, otherRunning: FocusState?, onStart: (I
     Text(task.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
     if (task.pomodoroDone > 0) {
         Text(
-            "أنجزت ${task.pomodoroDone} جلسات لهذه المهمة",
+            "أنجزت ${sessionsLabel(task.pomodoroDone)} لهذه المهمة",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -137,7 +140,7 @@ private fun PlanSessions(task: DailyTask, otherRunning: FocusState?, onStart: (I
         }
     }
     Text(
-        "كل جلسة ${settings.focusMinutes} دقيقة، وبعدها راحة ${settings.breakMinutes} دقائق",
+        "كل جلسة ${minutesLabel(settings.focusMinutes)}، وبعدها راحة ${minutesLabel(settings.breakMinutes)}",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
@@ -185,7 +188,7 @@ private fun Running(s: FocusState) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = if (s.phase == FocusPhase.READY) "—" else "%d:%02d".format(remaining / 60_000, (remaining / 1000) % 60),
+                text = if (s.phase == FocusPhase.READY) "—" else formatCountdown(remaining),
                 fontSize = 52.sp,
                 fontWeight = FontWeight.Bold
             )

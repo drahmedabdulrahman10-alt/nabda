@@ -69,7 +69,7 @@ fun SmartAiTaskDialog(
                 } else {
                     "${inputText.trim()} ، $recognizedText"
                 }
-                speechStatusHint = "تم التقاط الصوت وإضافته للنص بنجاح "
+                speechStatusHint = "تم التقاط الصوت وإضافته للنص"
             }
         }
     }

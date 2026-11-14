@@ -95,7 +95,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.formatClock
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchPhoneDialer
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchWhatsAppChat
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AmiriFontFamily
@@ -191,7 +191,7 @@ fun FixedTasksScreen(
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "تذكير يومي الساعة ${String.format("%02d:%02d", habit.reminderHour, habit.reminderMinute)}",
+                                        text = "تذكير يومي الساعة ${formatClock(habit.reminderHour, habit.reminderMinute)}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -471,13 +471,6 @@ fun ContactsScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "سجل صلة الرحم والأقارب ",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
                             text = "الأقارب المثبّتون (كالوالدين) يظهرون يومياً في قائمة المتابعة، بينما يتم التناوب تلقائياً على بقية الأقارب كل يوم.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
@@ -694,14 +687,7 @@ fun QuotesScreen(
                 ) {
                     Column(modifier = Modifier.padding(16.dp)) {
                         Text(
-                            text = "مكتبة الحِكم والاقتباسات الإيمانية ",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "تظهر هذه الآيات والحِكم بالتناوب في بطاقة إشراقة اليوم وفي الإشعارات الصباحية.",
+                            text = "تظهر هذه الآيات والحِكم بالتناوب في بطاقة حكمة اليوم وفي إشعارها.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
                         )
@@ -948,7 +934,7 @@ fun SettingsScreen(
                                         fontWeight = FontWeight.Bold
                                     )
                                     Text(
-                                        text = "اسمح لتطبيق نَبضة بإرسال إشراقة الصباح وتذكيرات صلة الرحم والعادات.",
+                                        text = "اسمح لتطبيق نَبضة بإرسال حكمة اليوم وتذكيرات المهام وصلة الرحم.",
                                         style = MaterialTheme.typography.bodySmall
                                     )
                                 }
@@ -996,7 +982,7 @@ fun SettingsScreen(
                             }
                             Spacer(modifier = Modifier.height(14.dp))
                             Text(
-                                text = "الثيم",
+                                text = "الألوان",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -1268,7 +1254,7 @@ fun SettingsScreen(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "إشعارات إشراقة وحكمة اليوم الصباحية",
+                                        text = "إشعار حكمة اليوم",
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold
                                     )

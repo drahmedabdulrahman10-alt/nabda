@@ -78,7 +78,7 @@ class SettingsViewModel(
                 context = context,
                 channelId = NabdaNotificationEngine.CHANNEL_QUOTES,
                 notificationId = 9001,
-                title = "نَبضة الصباح ",
+                title = "نَبضة الصباح",
                 body = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾ — يوم مبارك مليء بالسكينة والإنجاز."
             )
             "contact" -> NabdaNotificationEngine.postNotification(

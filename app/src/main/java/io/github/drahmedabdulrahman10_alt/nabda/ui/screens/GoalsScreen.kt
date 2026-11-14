@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.goalsLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -371,7 +372,7 @@ private fun GoalGroupCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${goals.size} ${if (goals.size in 3..10) "أهداف" else "هدف"} • $progress%",
+                    text = "${goalsLabel(goals.size)} • $progress%",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

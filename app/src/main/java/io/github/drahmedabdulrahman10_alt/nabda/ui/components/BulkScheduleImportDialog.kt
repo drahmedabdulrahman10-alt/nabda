@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.components
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.calendarDaysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -308,7 +310,7 @@ fun BulkScheduleImportDialog(
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Text(
-                                        text = "الجدول جاهز: ${days.size} أيام مجدولة • إجمالي $totalTasks مهمة (${days.first().dateIso} ← ${days.last().dateIso})",
+                                        text = "الجدول جاهز: ${calendarDaysLabel(days.size)} • ${tasksLabel(totalTasks)} (${days.first().dateIso} ← ${days.last().dateIso})",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                                         fontWeight = FontWeight.SemiBold

@@ -1,5 +1,8 @@
 package io.github.drahmedabdulrahman10_alt.nabda.focus
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.minutesLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.sessionsLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatCountdown
 import android.app.AlarmManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -174,7 +177,7 @@ object FocusTimer {
                 val done = (task?.pomodoroDone ?: (s.session - 1)) + 1
                 repository.updateTaskPomodoro(s.taskId, s.planned, done)
                 if (done >= s.planned) {
-                    alert(context, NabdaChannels.Kind.FOCUS_END, "أنهيت ${s.planned} من ${s.planned} جلسات", "«${s.title}» — أحسنت!")
+                    alert(context, NabdaChannels.Kind.FOCUS_END, "أنهيت ${sessionsLabel(s.planned)}", "«${s.title}» — أحسنت!")
                     set(context, null)
                 } else {
                     startBreak(context, s.copy(session = done), counted = true)
@@ -192,7 +195,7 @@ object FocusTimer {
         val settings = settings(context)
         val long = counted && s.session % 4 == 0
         val millis = (if (long) settings.longBreakMinutes else settings.breakMinutes) * 60_000L
-        if (counted) alert(context, NabdaChannels.Kind.FOCUS_END, "انتهت الجلسة ${s.session} من ${s.planned}", "وقت الراحة: ${millis / 60_000} دقائق")
+        if (counted) alert(context, NabdaChannels.Kind.FOCUS_END, "انتهت الجلسة ${s.session} من ${s.planned}", "وقت الراحة: ${minutesLabel((millis / 60_000).toInt())}")
         set(context, s.copy(
             phase = if (long) FocusPhase.LONG_BREAK else FocusPhase.BREAK,
             endsAt = System.currentTimeMillis() + millis,
@@ -294,11 +297,9 @@ object FocusTimer {
                 .setWhen(s.endsAt)
                 .setShowWhen(true)
         } else {
-            val mins = s.remaining() / 60_000
-            val secs = (s.remaining() / 1000) % 60
             builder.setContentText(
                 if (s.phase == FocusPhase.READY) phaseLabel(s)
-                else "متوقف مؤقتًا • %d:%02d باقية".format(mins, secs)
+                else "متوقف مؤقتًا • ${formatCountdown(s.remaining())} باقية"
             ).setShowWhen(false)
         }
         try {

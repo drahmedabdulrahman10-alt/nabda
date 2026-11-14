@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.calendarDaysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -201,7 +203,7 @@ class WeeksDashboardViewModel(
                 importResult.fold(
                     onSuccess = { summary ->
                         _statusBannerMessage.value =
-                            "تم استيراد ${summary.tasksCreated} مهمة بنجاح عبر ${summary.daysProcessed} أيام (${summary.weeksProcessed} أسابيع) "
+                            "تم استيراد ${tasksLabel(summary.tasksCreated)} على ${calendarDaysLabel(summary.daysProcessed)}"
                         onSuccess(summary)
                     },
                     onFailure = { err ->

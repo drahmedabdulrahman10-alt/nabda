@@ -15,13 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import java.util.Locale
-
-/** "3:30 م" style time for a minute of the day. */
-fun formatClock(hour: Int, minute: Int): String {
-    val hour12 = if (hour % 12 == 0) 12 else hour % 12
-    return "%d:%02d %s".format(Locale.US, hour12, minute, if (hour < 12) "ص" else "م")
-}
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 
 /** A button showing a time; tapping it opens the system time picker. */
 @Composable

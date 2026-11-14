@@ -97,7 +97,7 @@ class GoalsViewModel(
             )
             result.fold(
                 onSuccess = {
-                    _statusBanner.value = "تمت إضافة الهدف «${title.trim()}» بنجاح "
+                    _statusBanner.value = "تمت إضافة الهدف «${title.trim()}» "
                 },
                 onFailure = { err ->
                     _statusBanner.value = err.localizedMessage ?: "تعذّر حفظ الهدف الجديد"
@@ -112,7 +112,7 @@ class GoalsViewModel(
             val result = repository.updateGoal(goal)
             result.fold(
                 onSuccess = {
-                    _statusBanner.value = "تم تحديث الهدف «${goal.title}» "
+                    _statusBanner.value = "تم تحديث الهدف «${goal.title}»"
                 },
                 onFailure = { err ->
                     _statusBanner.value = err.localizedMessage ?: "تعذّر تحديث الهدف"

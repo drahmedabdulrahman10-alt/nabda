@@ -3,9 +3,9 @@ package io.github.drahmedabdulrahman10_alt.nabda.data.model
 import java.util.Date
 
 enum class TaskPriority(val labelAr: String, val sortOrder: Int) {
-    HIGH("مرتفعة", 0),
-    MEDIUM("متوسطة", 1),
-    LOW("منخفضة", 2);
+    HIGH("مهمة", 0),
+    MEDIUM("عادية", 1),
+    LOW("لاحقًا", 2);
 
     companion object {
         fun fromString(value: String?): TaskPriority {

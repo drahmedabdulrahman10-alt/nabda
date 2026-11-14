@@ -640,7 +640,7 @@ private fun CalendarDayQuickDialog(
     onOpenFullDayScreen: () -> Unit
 ) {
     var newTaskTitle by remember { mutableStateOf("") }
-    var selectedPriority by remember { mutableStateOf(TaskPriority.HIGH) }
+    var selectedPriority by remember { mutableStateOf(TaskPriority.MEDIUM) }
 
     AlertDialog(
         onDismissRequest = onDismiss,

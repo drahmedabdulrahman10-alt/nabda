@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -194,7 +195,7 @@ class DailyTasksViewModel(
                             if (repository.createTask(targetDayId, item.title, item.priority).isSuccess) addedCount++
                         }
                         if (addedCount > 0) {
-                            _statusBannerMessage.value = "تمت إضافة $addedCount مهام"
+                            _statusBannerMessage.value = "تمت إضافة ${tasksLabel(addedCount)}"
                             onSuccessCloseDialog(addedCount)
                         } else {
                             _aiDialogError.value = "تعذّر حفظ المهام المستخرجة."
