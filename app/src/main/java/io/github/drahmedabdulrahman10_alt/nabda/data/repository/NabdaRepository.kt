@@ -10,7 +10,6 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.local.NabdaDatabase
 import io.github.drahmedabdulrahman10_alt.nabda.data.local.SettingsJson
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.Day
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTaskCompletion
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Goal
@@ -21,11 +20,9 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Timestamp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.Week
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Date
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -33,9 +30,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -47,8 +42,8 @@ import org.json.JSONObject
 const val LOCAL_USER_ID = "local"
 
 interface NabdaRepository {
-    fun observeWeeks(userId: String): Flow<List<Week>>
-    fun observeDays(userId: String): Flow<List<Day>>
+    /** Week reflections by week id (see ArabicCalendarUtils.buildWeekId). */
+    fun observeWeekReflections(): Flow<Map<String, String>>
     fun observeTasks(userId: String): Flow<List<DailyTask>>
     fun observeFixedTasks(userId: String): Flow<List<FixedTask>>
     fun observeFixedTaskCompletions(userId: String): Flow<List<FixedTaskCompletion>>
@@ -57,9 +52,6 @@ interface NabdaRepository {
     fun observeQuotes(userId: String): Flow<List<Quote>>
     fun observeUserSettings(userId: String): Flow<UserSettings?>
     fun observeGoals(userId: String): Flow<List<Goal>>
-
-    /** Recomputes the visible week window; call when the calendar day may have changed. */
-    fun refreshToday()
 
     suspend fun updateWeekReflection(weekId: String, reflection: String)
     suspend fun importScheduleFromJson(scheduledDays: List<ScheduledDayDto>): Result<ScheduleImportSummary>
@@ -153,12 +145,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     private val goals = MutableStateFlow<List<Goal>?>(null)
     private val reflections = MutableStateFlow<Map<String, String>?>(null)
     private val settings = MutableStateFlow<UserSettings?>(null)
-
-    private val extraWeekStarts = MutableStateFlow<Set<Long>>(emptySet())
-    private val todayKey = MutableStateFlow(ArabicCalendarUtils.formatDateKey(Date()))
-
-    private val weekStartByDayId = ConcurrentHashMap<String, Long>()
-    private val dayCache = ConcurrentHashMap<Long, Day>()
 
     private val loadJob = scope.launch { loadAll() }
 
@@ -286,69 +272,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
 
     // --- Observation ---
 
-    private val weekStarts: Flow<List<Long>> =
-        combine(tasks.filterNotNull(), extraWeekStarts, todayKey) { allTasks, extra, _ ->
-            val currentSaturday = ArabicCalendarUtils.getSaturdayOfWeek(Date())
-            val starts = sortedSetOf<Long>()
-            for (offset in -4..2) {
-                starts += ArabicCalendarUtils.addDays(currentSaturday, offset * 7).time
-            }
-            starts += extra
-            val dayIds = HashSet<String>()
-            for (task in allTasks) dayIds += task.dayId
-            for (dayId in dayIds) weekStartOf(dayId)?.let { starts += it }
-            starts.toList()
-        }.distinctUntilChanged().flowOn(Dispatchers.Default)
-
-    private fun weekStartOf(dayId: String): Long? {
-        weekStartByDayId[dayId]?.let { return it }
-        val date = ArabicCalendarUtils.dateFromDayId(dayId) ?: return null
-        val start = ArabicCalendarUtils.getSaturdayOfWeek(date).time
-        weekStartByDayId[dayId] = start
-        return start
-    }
-
-    override fun observeWeeks(userId: String): Flow<List<Week>> =
-        combine(weekStarts, reflections.filterNotNull(), todayKey) { starts, notes, _ ->
-            val currentSaturday = ArabicCalendarUtils.getSaturdayOfWeek(Date())
-            starts.sortedDescending().map { startMillis ->
-                val start = Date(startMillis)
-                val end = ArabicCalendarUtils.getFridayOfWeek(start)
-                val offset = Math.round((startMillis - currentSaturday.time) / WEEK_MILLIS.toDouble()).toInt()
-                val weekId = ArabicCalendarUtils.buildWeekId(LOCAL_USER_ID, start)
-                Week(
-                    id = weekId,
-                    name = ArabicCalendarUtils.getWeekLabel(offset, start, end),
-                    startDate = Timestamp(start),
-                    endDate = Timestamp(end),
-                    reflection = notes[weekId],
-                    userId = LOCAL_USER_ID
-                )
-            }
-        }.flowOn(Dispatchers.Default)
-
-    override fun observeDays(userId: String): Flow<List<Day>> =
-        weekStarts.map { starts ->
-            val days = ArrayList<Day>(starts.size * 7)
-            for (startMillis in starts) {
-                val start = Date(startMillis)
-                val weekId = ArabicCalendarUtils.buildWeekId(LOCAL_USER_ID, start)
-                for (index in 0..6) {
-                    val date = ArabicCalendarUtils.addDays(start, index)
-                    days += dayCache.getOrPut(date.time) {
-                        Day(
-                            id = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, date),
-                            weekId = weekId,
-                            date = Timestamp(date),
-                            gregorianDateStr = ArabicCalendarUtils.formatGregorianArabic(date),
-                            hijriDateStr = ArabicCalendarUtils.formatHijriArabic(date),
-                            userId = LOCAL_USER_ID
-                        )
-                    }
-                }
-            }
-            days as List<Day>
-        }.flowOn(Dispatchers.Default)
+    override fun observeWeekReflections(): Flow<Map<String, String>> = reflections.filterNotNull()
 
     // Unsorted: each screen orders tasks its own way (DailyTaskDayOrder for a day).
     override fun observeTasks(userId: String): Flow<List<DailyTask>> = tasks.filterNotNull()
@@ -389,10 +313,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             )
         }
 
-    override fun refreshToday() {
-        todayKey.value = ArabicCalendarUtils.formatDateKey(Date())
-    }
-
     // --- Weeks ---
 
     override suspend fun updateWeekReflection(weekId: String, reflection: String) {
@@ -410,12 +330,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         }.onSuccess { reflections.update { it.orEmpty() + (weekId to text) } }
     }
 
-    override suspend fun ensureDateInitialized(targetDate: Date): Result<String> {
-        val day = ArabicCalendarUtils.startOfDay(targetDate)
-        val start = ArabicCalendarUtils.getSaturdayOfWeek(day).time
-        extraWeekStarts.update { it + start }
-        return Result.success(ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, day))
-    }
+    override suspend fun ensureDateInitialized(targetDate: Date): Result<String> =
+        Result.success(ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, ArabicCalendarUtils.startOfDay(targetDate)))
 
     override suspend fun importScheduleFromJson(
         scheduledDays: List<ScheduledDayDto>
@@ -454,7 +370,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             }
         }.map {
             tasks.update { it.orEmpty() + created }
-            extraWeekStarts.update { it + weekIds }
             ScheduleImportSummary(
                 weeksProcessed = weekIds.size,
                 daysProcessed = dayIds.size,
@@ -1097,7 +1012,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
 
     private companion object {
         const val KEY_SETTINGS = "settings"
-        const val WEEK_MILLIS = 7L * 24L * 3600L * 1000L
 
         fun <T> SQLiteDatabase.queryAll(table: String, read: (Cursor) -> T): List<T> =
             rawQuery("SELECT * FROM $table", null).use { cursor ->

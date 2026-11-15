@@ -150,7 +150,6 @@ class DailyTasksViewModel(
         if (newToday != previousToday) {
             if (_selectedDayId.value == previousToday) _selectedDayId.value = newToday
             todayId.value = newToday
-            repository.refreshToday()
         }
     }
 

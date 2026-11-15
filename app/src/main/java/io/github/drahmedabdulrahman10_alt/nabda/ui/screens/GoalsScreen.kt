@@ -109,8 +109,8 @@ fun GoalsScreen(
     var editingGoal by remember { mutableStateOf<Goal?>(null) }
     var sendingStep by remember { mutableStateOf<Pair<Goal, GoalMilestone>?>(null) }
     // Period groups the user closed, and goals the user opened.
-    val closedGroups = remember { mutableStateListOf<String>() }
-    val openGoals = remember { mutableStateListOf<String>() }
+    val closedGroups = viewModel.closedGroups
+    val openGoals = viewModel.openGoals
 
     Scaffold(
         modifier = modifier.fillMaxSize(),

@@ -377,6 +377,7 @@ private fun CalendarDestination(
         onAddTaskForDate = weeksViewModel::addTaskForDate,
         onNavigateToDate = { date -> weeksViewModel.openOrCreateDayForDate(date, onOpenDay) },
         onOpenTask = { openTask = it },
+        position = weeksViewModel.calendarPosition,
         weekFooter = { weekStart ->
             val note = data.reflectionFor(weekStart)
             Column {
@@ -429,7 +430,7 @@ private fun CalendarDestination(
 
 private fun WeeksDashboardData.reflectionFor(weekStart: Date): String {
     val id = ArabicCalendarUtils.buildWeekId(LOCAL_USER_ID, weekStart)
-    return weeks.firstOrNull { it.week.id == id }?.week?.reflection.orEmpty()
+    return reflections[id].orEmpty()
 }
 
 @Composable

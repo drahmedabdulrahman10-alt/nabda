@@ -14,28 +14,6 @@ enum class TaskPriority(val labelAr: String, val sortOrder: Int) {
     }
 }
 
-data class Week(
-    val id: String = "",
-    val name: String = "",
-    val startDate: Timestamp? = null,
-    val endDate: Timestamp? = null,
-    val reflection: String? = null,
-    val userId: String = "",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
-)
-
-data class Day(
-    val id: String = "",
-    val weekId: String = "",
-    val date: Timestamp? = null,
-    val gregorianDateStr: String = "",
-    val hijriDateStr: String = "",
-    val userId: String = "",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
-)
-
 data class DailyTask(
     val id: String = "",
     val dayId: String = "",

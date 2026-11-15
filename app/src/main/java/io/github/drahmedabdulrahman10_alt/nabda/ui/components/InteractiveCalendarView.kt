@@ -1,5 +1,10 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.components
 
+import androidx.compose.runtime.Stable
+import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityHighContainerDark
+import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityMediumContainerDark
+import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityLowContainerDark
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -51,10 +56,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -114,22 +117,23 @@ fun InteractiveCalendarView(
     onNavigateToDate: (Date) -> Unit,
     onOpenTask: (DailyTask) -> Unit,
     weekFooter: (@Composable (weekStart: Date) -> Unit)? = null,
+    position: CalendarPosition = remember { CalendarPosition() },
     modifier: Modifier = Modifier
 ) {
     val hapticFeedback = LocalHapticFeedback.current
-    val initialCal = remember { Calendar.getInstance() }
 
-    var selectedYear by remember { mutableIntStateOf(initialCal.get(Calendar.YEAR)) }
-    var selectedMonth by remember { mutableIntStateOf(initialCal.get(Calendar.MONTH)) }
-    var selectedWeekAnchorDate by remember { mutableStateOf(ArabicCalendarUtils.startOfDay(Date())) }
-    var gridMode by rememberSaveable { mutableStateOf(CalendarGridMode.WEEK) }
+    var selectedYear by position::year
+    var selectedMonth by position::month
+    var selectedWeekAnchorDate by position::weekAnchor
+    var gridMode by position::mode
 
     // Selected date for quick inspection / task creation dialog
     var inspectedCellDate by remember { mutableStateOf<CalendarGridCellDate?>(null) }
 
-    // Long-press drag-and-drop state
-    val dayCellBounds = remember { mutableStateMapOf<String, Rect>() }
-    val dateByKey = remember { mutableStateMapOf<String, Date>() }
+    // Long-press drag-and-drop state. Cell bounds and dates are only read while dragging, so they
+    // are plain maps: updating them on every scroll frame must not touch Compose state.
+    val dayCellBounds = remember { HashMap<String, Rect>() }
+    val dateByKey = remember { HashMap<String, Date>() }
     var rootBoxPositionInRoot by remember { mutableStateOf(Offset.Zero) }
     var draggedTask by remember { mutableStateOf<DailyTask?>(null) }
     var dragSourceDateKey by remember { mutableStateOf<String?>(null) }
@@ -400,11 +404,7 @@ fun InteractiveCalendarView(
             val xPx = (localOffset.x - with(density) { 60.dp.toPx() }).roundToInt()
             val yPx = (localOffset.y - with(density) { 28.dp.toPx() }).roundToInt()
 
-            val (chipBg, chipAccent) = when (activeDraggedTask.priorityEnum) {
-                TaskPriority.HIGH -> PriorityHighContainerLight to PriorityHighAccent
-                TaskPriority.MEDIUM -> PriorityMediumContainerLight to PriorityMediumAccent
-                TaskPriority.LOW -> PriorityLowContainerLight to PriorityLowAccent
-            }
+            val (chipBg, chipAccent) = priorityColors(activeDraggedTask.priorityEnum)
 
             Surface(
                 modifier = Modifier
@@ -571,13 +571,10 @@ private fun CalendarTaskChip(
     onDragEnd: () -> Unit,
     onDragCancel: () -> Unit
 ) {
-    var chipRootPosition by remember { mutableStateOf(Offset.Zero) }
+    // Only read when a drag starts, so not Compose state (it changes on every scroll frame).
+    val chipRoot = remember { PositionHolder() }
 
-    val (chipBg, chipTextColor) = when (task.priorityEnum) {
-        TaskPriority.HIGH -> PriorityHighContainerLight to PriorityHighAccent
-        TaskPriority.MEDIUM -> PriorityMediumContainerLight to PriorityMediumAccent
-        TaskPriority.LOW -> PriorityLowContainerLight to PriorityLowAccent
-    }
+    val (chipBg, chipTextColor) = priorityColors(task.priorityEnum)
 
     val effectiveAlpha = when {
         isBeingDragged -> 0.35f
@@ -590,12 +587,12 @@ private fun CalendarTaskChip(
             .fillMaxWidth()
             .graphicsLayer { alpha = effectiveAlpha }
             .onGloballyPositioned { coords ->
-                chipRootPosition = coords.positionInRoot()
+                chipRoot.position = coords.positionInRoot()
             }
             .pointerInput(task.id) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { startOffset ->
-                        onLongPressDragStart(chipRootPosition + startOffset)
+                        onLongPressDragStart(chipRoot.position + startOffset)
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
@@ -685,11 +682,7 @@ private fun CalendarDayQuickDialog(
                         fontWeight = FontWeight.Bold
                     )
                     tasks.forEach { task ->
-                        val (chipBg, chipAccent) = when (task.priorityEnum) {
-                            TaskPriority.HIGH -> PriorityHighContainerLight to PriorityHighAccent
-                            TaskPriority.MEDIUM -> PriorityMediumContainerLight to PriorityMediumAccent
-                            TaskPriority.LOW -> PriorityLowContainerLight to PriorityLowAccent
-                        }
+                        val (chipBg, chipAccent) = priorityColors(task.priorityEnum)
                         Surface(
                             color = chipBg.copy(alpha = if (task.isCompleted) 0.5f else 0.9f),
                             shape = RoundedCornerShape(10.dp),
@@ -809,4 +802,32 @@ private fun CalendarDayQuickDialog(
             }
         }
     )
+}
+
+/** Background and accent of a task chip, in the day or night version of the app's current theme. */
+@Composable
+private fun priorityColors(priority: TaskPriority): Pair<Color, Color> {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    return when (priority) {
+        TaskPriority.HIGH -> (if (dark) PriorityHighContainerDark else PriorityHighContainerLight) to PriorityHighAccent
+        TaskPriority.MEDIUM -> (if (dark) PriorityMediumContainerDark else PriorityMediumContainerLight) to PriorityMediumAccent
+        TaskPriority.LOW -> (if (dark) PriorityLowContainerDark else PriorityLowContainerLight) to PriorityLowAccent
+    }
+}
+
+private class PositionHolder {
+    var position: Offset = Offset.Zero
+}
+
+/**
+ * Which month or week the calendar shows, and in which view. Kept by the calendar's ViewModel so
+ * the calendar is where the user left it after visiting another tab.
+ */
+@Stable
+class CalendarPosition {
+    private val today = Calendar.getInstance()
+    var year by mutableIntStateOf(today.get(Calendar.YEAR))
+    var month by mutableIntStateOf(today.get(Calendar.MONTH))
+    var weekAnchor by mutableStateOf(ArabicCalendarUtils.startOfDay(Date()))
+    var mode by mutableStateOf(CalendarGridMode.WEEK)
 }

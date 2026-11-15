@@ -2,7 +2,6 @@ package io.github.drahmedabdulrahman10_alt.nabda.util
 
 import android.icu.util.IslamicCalendar
 import android.icu.util.ULocale
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.Timestamp
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -233,15 +232,6 @@ object ArabicCalendarUtils {
     }
 
     /**
-     * Returns only the Arabic weekday name, e.g. "السبت".
-     */
-    fun getArabicDayName(date: Date): String {
-        val cal = Calendar.getInstance()
-        cal.time = date
-        return arabicDayNames[cal.get(Calendar.DAY_OF_WEEK)] ?: ""
-    }
-
-    /**
      * Formats Hijri date using Umm Al-Qura calendar, e.g. "22 ربيع الأول 1448 هـ".
      */
     fun formatHijriArabic(date: Date): String {
@@ -266,51 +256,6 @@ object ArabicCalendarUtils {
     }
 
     /**
-     * Generates a human-friendly Arabic week title based on offset from the current week.
-     */
-    fun getWeekLabel(weekOffsetFromCurrent: Int, saturdayStart: Date, fridayEnd: Date): String {
-        return when (weekOffsetFromCurrent) {
-            0 -> "الأسبوع الحالي"
-            -1 -> "الأسبوع الماضي"
-            1 -> "الأسبوع القادم"
-            2 -> "بعد أسبوعين"
-            -2 -> "قبل أسبوعين"
-            -3 -> "قبل ٣ أسابيع"
-            -4 -> "قبل ٤ أسابيع"
-            else -> {
-                val calStart = Calendar.getInstance().apply { time = saturdayStart }
-                val calEnd = Calendar.getInstance().apply { time = fridayEnd }
-                val startMonth = gregorianMonths[calStart.get(Calendar.MONTH)]
-                val endMonth = gregorianMonths[calEnd.get(Calendar.MONTH)]
-                "أسبوع ${calStart.get(Calendar.DAY_OF_MONTH)} $startMonth - ${calEnd.get(Calendar.DAY_OF_MONTH)} $endMonth"
-            }
-        }
-    }
-
-    /**
-     * Checks if two dates fall on the same calendar day.
-     */
-    fun isSameDay(d1: Date, d2: Date): Boolean {
-        return formatDateKey(d1) == formatDateKey(d2)
-    }
-
-    /**
-     * Checks if [date] is today.
-     */
-    fun isToday(date: Date): Boolean {
-        return isSameDay(date, Date())
-    }
-
-    /**
-     * Checks if [today] falls between [start] and [end] inclusive.
-     */
-    fun isCurrentWeek(start: Timestamp?, end: Timestamp?, now: Date = Date()): Boolean {
-        if (start == null || end == null) return false
-        val t = now.time
-        return t >= startOfDay(start.toDate()).time && t <= end.toDate().time
-    }
-
-    /**
      * Returns all 12 Gregorian month names in Arabic (0 = يناير .. 11 = ديسمبر).
      */
     fun getGregorianMonthNames(): List<String> = gregorianMonths.toList()
@@ -329,22 +274,6 @@ object ArabicCalendarUtils {
     )
 
     /**
-     * Returns the Hijri day-of-month number for a given Gregorian date (e.g. "15").
-     */
-    fun getHijriDayNumber(date: Date): String {
-        return try {
-            val uLocale = ULocale("ar@calendar=islamic-umalqura")
-            val islamicCal = IslamicCalendar(uLocale)
-            islamicCal.calculationType = IslamicCalendar.CalculationType.ISLAMIC_UMALQURA
-            islamicCal.time = date
-            islamicCal.get(IslamicCalendar.DAY_OF_MONTH).toString()
-        } catch (_: Exception) {
-            val cal = Calendar.getInstance().apply { time = date }
-            cal.get(Calendar.DAY_OF_MONTH).toString()
-        }
-    }
-
-    /**
      * Returns a Hijri month/year subtitle corresponding to the given Gregorian [year] and [monthZeroBased] (0..11),
      * e.g. "ربيع الآخر - جمادى الأولى 1448 هـ".
      */
@@ -357,6 +286,8 @@ object ArabicCalendarUtils {
         val lastOfMonth = Calendar.getInstance().apply {
             set(Calendar.YEAR, year)
             set(Calendar.MONTH, monthZeroBased.coerceIn(0, 11))
+            // Day 1 first: on the 29th-31st a shorter month would otherwise roll into the next one.
+            set(Calendar.DAY_OF_MONTH, 1)
             set(Calendar.DAY_OF_MONTH, getActualMaximum(Calendar.DAY_OF_MONTH))
         }.time
 
@@ -423,7 +354,6 @@ object ArabicCalendarUtils {
                     date = cursor,
                     dateKey = dKey,
                     dayOfMonth = cal.get(Calendar.DAY_OF_MONTH),
-                    hijriDay = getHijriDayNumber(cursor),
                     isCurrentMonth = cal.get(Calendar.MONTH) == monthZeroBased && cal.get(Calendar.YEAR) == year,
                     isToday = dKey == todayKey
                 )
@@ -451,7 +381,6 @@ object ArabicCalendarUtils {
                 date = dayDate,
                 dateKey = dKey,
                 dayOfMonth = cal.get(Calendar.DAY_OF_MONTH),
-                hijriDay = getHijriDayNumber(dayDate),
                 isCurrentMonth = cal.get(Calendar.MONTH) == refMonth,
                 isToday = dKey == todayKey
             )
@@ -463,7 +392,6 @@ data class CalendarGridCellDate(
     val date: Date,
     val dateKey: String,
     val dayOfMonth: Int,
-    val hijriDay: String,
     val isCurrentMonth: Boolean,
     val isToday: Boolean
 )

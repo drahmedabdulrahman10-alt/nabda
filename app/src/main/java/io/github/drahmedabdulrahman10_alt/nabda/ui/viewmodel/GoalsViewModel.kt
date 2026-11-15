@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 
+import androidx.compose.runtime.mutableStateListOf
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -32,6 +33,10 @@ class GoalsViewModel(
     private val repository: NabdaRepository,
     private val currentUserId: String
 ) : ViewModel() {
+
+    // Period groups the user closed and goals the user opened, kept while visiting other tabs.
+    val closedGroups = mutableStateListOf<String>()
+    val openGoals = mutableStateListOf<String>()
 
     // A short message for the screen to show (and then clear) with the app's Notifier.
     private val _message = MutableStateFlow<String?>(null)
