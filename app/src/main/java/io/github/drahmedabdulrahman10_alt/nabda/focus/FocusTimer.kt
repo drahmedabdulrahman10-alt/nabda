@@ -119,7 +119,11 @@ object FocusTimer {
             .putInt("breakMin", s.breakMinutes.coerceIn(1, 60))
             .putInt("longMin", s.longBreakMinutes.coerceIn(1, 60))
             .apply()
+        settingsRevision.value++
     }
+
+    /** Goes up on every settings change, so screens showing the durations read them again. */
+    val settingsRevision = MutableStateFlow(0)
 
     /** Starts (or restarts) focus on a task, beginning after the sessions it already has. */
     fun start(context: Context, taskId: String, title: String, planned: Int, alreadyDone: Int) {
@@ -145,12 +149,15 @@ object FocusTimer {
         set(context.applicationContext, s.copy(endsAt = System.currentTimeMillis() + s.remainingMillis, remainingMillis = 0L))
     }
 
-    /** Focus → break without counting the session; break → the next focus session. */
+    /**
+     * Focus → break without counting the session (it still uses up its place in the plan, so
+     * skipping the last one ends the timer); break → the next focus session.
+     */
     fun skip(context: Context) {
         val s = _state.value ?: return
         val app = context.applicationContext
         when (s.phase) {
-            FocusPhase.FOCUS -> startBreak(app, s, counted = false)
+            FocusPhase.FOCUS -> if (s.session >= s.planned) stop(app) else startBreak(app, s, counted = false)
             else -> startNextFocus(app, s)
         }
     }
@@ -176,11 +183,12 @@ object FocusTimer {
                 val task = repository.observeTasks(LOCAL_USER_ID).first().firstOrNull { it.id == s.taskId }
                 val done = (task?.pomodoroDone ?: (s.session - 1)) + 1
                 repository.updateTaskPomodoro(s.taskId, s.planned, done)
-                if (done >= s.planned) {
-                    alert(context, NabdaChannels.Kind.FOCUS_END, "أنهيت ${sessionsLabel(s.planned)}", "«${s.title}» — أحسنت!")
+                // [FocusState.session] is the place in the plan; skipped sessions take a place too.
+                if (s.session >= s.planned) {
+                    alert(context, NabdaChannels.Kind.FOCUS_END, "انتهت آخر جلسة", "«${s.title}» — أنجزت ${sessionsLabel(done)}. أحسنت!")
                     set(context, null)
                 } else {
-                    startBreak(context, s.copy(session = done), counted = true)
+                    startBreak(context, s, counted = true)
                 }
             }
             FocusPhase.BREAK, FocusPhase.LONG_BREAK -> {

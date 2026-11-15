@@ -115,7 +115,8 @@ fun FocusScreen(
 @Composable
 private fun PlanSessions(task: DailyTask, otherRunning: FocusState?, onStart: (Int) -> Unit) {
     val context = LocalContext.current
-    val settings = remember { FocusTimer.settings(context) }
+    val revision by FocusTimer.settingsRevision.collectAsStateWithLifecycle()
+    val settings = remember(revision) { FocusTimer.settings(context) }
     var planned by remember(task.id) {
         mutableStateOf(maxOf(task.pomodoroPlanned, task.pomodoroDone + 1, 1).coerceAtMost(20))
     }

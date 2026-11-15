@@ -77,21 +77,21 @@ class SettingsViewModel(
             "quote" -> NabdaNotificationEngine.postNotification(
                 context = context,
                 channelId = NabdaNotificationEngine.CHANNEL_QUOTES,
-                notificationId = 9001,
+                notificationId = NabdaNotificationEngine.REQUEST_QUOTE,
                 title = "نَبضة الصباح",
                 body = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾ — يوم مبارك مليء بالسكينة والإنجاز."
             )
             "contact" -> NabdaNotificationEngine.postNotification(
                 context = context,
                 channelId = NabdaNotificationEngine.CHANNEL_CONTACTS,
-                notificationId = 9002,
-                title = "تذكير صلة الرحم ",
+                notificationId = NabdaNotificationEngine.REQUEST_CONTACT,
+                title = "تذكير صلة الرحم",
                 body = "«مَنْ أَحَبَّ أَنْ يُبْسَطَ لَهُ فِي رِزْقِهِ فَلْيَصِلْ رَحِمَهُ» — بادر بالاتصال بأحد أقاربك اليوم."
             )
             "habit" -> NabdaNotificationEngine.postNotification(
                 context = context,
                 channelId = NabdaNotificationEngine.CHANNEL_HABITS,
-                notificationId = 9003,
+                notificationId = NabdaNotificationEngine.REQUEST_HABIT_CHECK,
                 title = "تنبيه المهام اليومية",
                 body = "أحب الأعمال إلى الله أدومها وإن قل — لا تنسَ مهامك اليومية."
             )

@@ -56,9 +56,9 @@ object NabdaNotificationEngine {
     private const val EXTRA_TASK_ID = "extra_task_id"
     private const val EXTRA_SLOT = "extra_slot"
 
-    private const val REQUEST_QUOTE = 1001
-    private const val REQUEST_CONTACT = 1002
-    private const val REQUEST_HABIT_CHECK = 1003
+    const val REQUEST_QUOTE = 1001
+    const val REQUEST_CONTACT = 1002
+    const val REQUEST_HABIT_CHECK = 1003
     private const val REQUEST_FIXED_BASE = 2000
     private const val REQUEST_TASK_BASE = 3_000_000
 

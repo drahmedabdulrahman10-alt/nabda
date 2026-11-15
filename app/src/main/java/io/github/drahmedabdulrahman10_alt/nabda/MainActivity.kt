@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         FocusTimer.load(this)
         if (savedInstanceState == null && intent?.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
-        if (intent?.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false) == true) FocusTimer.openScreen(null)
+        if (savedInstanceState == null && intent?.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false) == true) FocusTimer.openScreen(null)
         setContent { NabdaApp(quickAddRequest) }
     }
 
