@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import android.content.Context
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.Notifier
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatCountdown
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
@@ -183,14 +185,7 @@ fun TodayScreen(
         return
     }
 
-    val deleteWithUndo: (DailyTask) -> Unit = { task ->
-        viewModel.deleteTask(task)
-        notifier.show("تم حذف المهمة") { viewModel.restoreTask(task) }
-    }
-    val postponeWithUndo: (DailyTask) -> Unit = { task ->
-        viewModel.moveTaskToNextDay(task)
-        notifier.show("تم ترحيل المهمة لليوم التالي") { viewModel.restoreTask(task) }
-    }
+    val taskActions = rememberTaskActions(viewModel)
 
     val focusState by FocusTimer.state.collectAsStateWithLifecycle()
 
@@ -269,7 +264,10 @@ fun TodayScreen(
                 items(shownTasks, key = { it.id }) { task ->
                     val isDragged = task.id == draggedTaskId
                     val currentIds by rememberUpdatedState(shownTasks.map { it.id })
-                    val endDrag = {
+                    // pointerInput keeps its first lambdas; these give it today's values.
+                    val currentTask by rememberUpdatedState(task)
+                    val currentTasksById by rememberUpdatedState(tasksById)
+                    val endDrag by rememberUpdatedState {
                         val order = dragOrder
                         draggedTaskId = null
                         dragOffset = 0f
@@ -279,8 +277,8 @@ fun TodayScreen(
                         task = task,
                         onToggle = { viewModel.toggleTask(task) },
                         onOpen = { editingTask = task },
-                        onDelete = { deleteWithUndo(task) },
-                        onPostpone = { postponeWithUndo(task) },
+                        onDelete = { taskActions.delete(task) },
+                        onPostpone = { taskActions.postpone(task) },
                         swipeEnabled = draggedTaskId == null,
                         modifier = if (isDragged) {
                             Modifier
@@ -313,8 +311,8 @@ fun TodayScreen(
                                     val target = items.firstOrNull {
                                         it.key != task.id && it.key in order && center in it.offset until it.offset + it.size &&
                                             // Tasks only move among those of the same importance.
-                                            tasksById[it.key]?.let { other ->
-                                                other.isCompleted == task.isCompleted && other.priorityEnum == task.priorityEnum
+                                            currentTasksById[it.key]?.let { other ->
+                                                other.isCompleted == currentTask.isCompleted && other.priorityEnum == currentTask.priorityEnum
                                             } == true
                                     }
                                     if (target != null) {
@@ -360,31 +358,7 @@ fun TodayScreen(
     }
 
     editingTask?.let { task ->
-        TaskEditSheet(
-            task = task,
-            onDismiss = { editingTask = null },
-            onSave = { title, priority, reminder ->
-                viewModel.updateTask(task.id, title, priority, reminder)
-                editingTask = null
-            },
-            onPostpone = {
-                editingTask = null
-                postponeWithUndo(task)
-            },
-            onFocus = {
-                editingTask = null
-                FocusTimer.openScreen(task.id)
-            },
-            onMoveTo = { date ->
-                editingTask = null
-                viewModel.moveTaskToDate(task, date)
-                notifier.show("تم نقل المهمة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}") { viewModel.restoreTask(task) }
-            },
-            onDelete = {
-                editingTask = null
-                deleteWithUndo(task)
-            }
-        )
+        TaskSheetHost(task, viewModel) { editingTask = null }
     }
 
     if (showAiDialog) {
@@ -706,11 +680,14 @@ private fun TaskRow(
     swipeEnabled: Boolean = true,
     dragModifier: Modifier = Modifier
 ) {
+    // The swipe state keeps its first callback, so read the latest actions (and task) through these.
+    val currentDelete by rememberUpdatedState(onDelete)
+    val currentPostpone by rememberUpdatedState(onPostpone)
     val swipeState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> onPostpone()
-                SwipeToDismissBoxValue.EndToStart -> onDelete()
+                SwipeToDismissBoxValue.StartToEnd -> currentPostpone()
+                SwipeToDismissBoxValue.EndToStart -> currentDelete()
                 SwipeToDismissBoxValue.Settled -> Unit
             }
             value != SwipeToDismissBoxValue.Settled
@@ -1168,4 +1145,65 @@ private fun FocusBanner(state: io.github.drahmedabdulrahman10_alt.nabda.focus.Fo
             )
         }
     }
+}
+
+/** What can be done to one task from Today or the calendar, each with "تراجع". */
+internal class TaskActions(
+    private val viewModel: DailyTasksViewModel,
+    private val notifier: Notifier,
+    private val context: Context
+) {
+    fun delete(task: DailyTask) {
+        // A running focus session for a deleted task would keep ringing for nothing.
+        if (FocusTimer.state.value?.taskId == task.id) FocusTimer.stop(context)
+        viewModel.deleteTask(task)
+        notifier.show("تم حذف المهمة") { viewModel.restoreTask(task) }
+    }
+
+    fun postpone(task: DailyTask) {
+        viewModel.moveTaskToNextDay(task)
+        notifier.show("تم ترحيل المهمة لليوم التالي") { viewModel.restoreTask(task) }
+    }
+
+    fun moveTo(task: DailyTask, date: Date) {
+        viewModel.moveTaskToDate(task, date)
+        notifier.show("تم نقل المهمة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}") { viewModel.restoreTask(task) }
+    }
+}
+
+@Composable
+internal fun rememberTaskActions(viewModel: DailyTasksViewModel): TaskActions {
+    val notifier = LocalNotifier.current
+    val context = LocalContext.current.applicationContext
+    return remember(viewModel, notifier) { TaskActions(viewModel, notifier, context) }
+}
+
+/** The task sheet with all its actions wired up, used the same way by Today and the calendar. */
+@Composable
+internal fun TaskSheetHost(task: DailyTask, viewModel: DailyTasksViewModel, onDismiss: () -> Unit) {
+    val actions = rememberTaskActions(viewModel)
+    TaskEditSheet(
+        task = task,
+        onDismiss = onDismiss,
+        onSave = { title, priority, reminder ->
+            viewModel.updateTask(task.id, title, priority, reminder)
+            onDismiss()
+        },
+        onPostpone = {
+            onDismiss()
+            actions.postpone(task)
+        },
+        onFocus = {
+            onDismiss()
+            FocusTimer.openScreen(task.id)
+        },
+        onMoveTo = { date ->
+            onDismiss()
+            actions.moveTo(task, date)
+        },
+        onDelete = {
+            onDismiss()
+            actions.delete(task)
+        }
+    )
 }

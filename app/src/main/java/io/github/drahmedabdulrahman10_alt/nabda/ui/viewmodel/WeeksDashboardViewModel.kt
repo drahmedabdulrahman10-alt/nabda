@@ -137,22 +137,6 @@ class WeeksDashboardViewModel(
         }
     }
 
-    fun moveTaskToDate(task: DailyTask, targetDate: Date) {
-        viewModelScope.launch {
-            val formattedDate = ArabicCalendarUtils.formatGregorianArabic(targetDate)
-            val result = repository.moveTaskToDate(task, targetDate)
-            result.fold(
-                onSuccess = {
-                    _statusBannerMessage.value = "تم نقل المهمة إلى $formattedDate"
-                },
-                onFailure = { err ->
-                    _statusBannerMessage.value =
-                        err.localizedMessage ?: "تعذّر نقل المهمة إلى التاريخ المحدد"
-                }
-            )
-        }
-    }
-
     fun toggleTaskFromCalendar(task: DailyTask) {
         viewModelScope.launch {
             repository.toggleTaskCompleted(task.id, !task.isCompleted)

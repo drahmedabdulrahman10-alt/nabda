@@ -91,7 +91,8 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TodayScreen
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusScreen
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.WeekGoalsSection
-import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TaskEditSheet
+import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TaskSheetHost
+import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.rememberTaskActions
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.BulkScheduleImportDialog
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.InteractiveCalendarView
@@ -367,11 +368,11 @@ private fun CalendarDestination(
     val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
     val goalsData = (goalsState as? UiState.Success)?.data
     ShowMessages(goalsViewModel.message, goalsViewModel::clearMessage)
-    val notifier = LocalNotifier.current
+    val calendarTaskActions = rememberTaskActions(dailyViewModel)
 
     InteractiveCalendarView(
         tasksByDateKey = data.tasksByDateKey,
-        onMoveTaskToDate = weeksViewModel::moveTaskToDate,
+        onMoveTaskToDate = calendarTaskActions::moveTo,
         onToggleTaskCompleted = weeksViewModel::toggleTaskFromCalendar,
         onAddTaskForDate = weeksViewModel::addTaskForDate,
         onNavigateToDate = { date -> weeksViewModel.openOrCreateDayForDate(date, onOpenDay) },
@@ -396,33 +397,7 @@ private fun CalendarDestination(
     )
 
     openTask?.let { task ->
-        TaskEditSheet(
-            task = task,
-            onDismiss = { openTask = null },
-            onSave = { title, priority, reminder ->
-                dailyViewModel.updateTask(task.id, title, priority, reminder)
-                openTask = null
-            },
-            onPostpone = {
-                openTask = null
-                dailyViewModel.moveTaskToNextDay(task)
-                notifier.show("تم ترحيل المهمة لليوم التالي") { dailyViewModel.restoreTask(task) }
-            },
-            onFocus = {
-                openTask = null
-                FocusTimer.openScreen(task.id)
-            },
-            onMoveTo = { date ->
-                openTask = null
-                dailyViewModel.moveTaskToDate(task, date)
-                notifier.show("تم نقل المهمة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}") { dailyViewModel.restoreTask(task) }
-            },
-            onDelete = {
-                openTask = null
-                dailyViewModel.deleteTask(task)
-                notifier.show("تم حذف المهمة") { dailyViewModel.restoreTask(task) }
-            }
-        )
+        TaskSheetHost(task, dailyViewModel) { openTask = null }
     }
 
     reflectionWeekStart?.let { weekStart ->

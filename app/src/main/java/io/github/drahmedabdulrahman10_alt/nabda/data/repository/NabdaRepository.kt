@@ -567,8 +567,10 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             ContentValues().apply {
                 put("day_id", targetDayId)
                 put("moved_from", movedFromDayId)
+                // A task arriving on another day goes after that day's own ordered tasks.
+                put("ord", 0L)
             }
-        ) { it.copy(dayId = targetDayId, movedFromDayId = movedFromDayId) }
+        ) { it.copy(dayId = targetDayId, movedFromDayId = movedFromDayId, order = 0L) }
 
     override suspend fun moveTasksToDay(taskIds: List<String>, targetDayId: String): Result<Unit> {
         if (taskIds.isEmpty()) return Result.success(Unit)
@@ -579,7 +581,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             try {
                 for (id in ids) {
                     db.execSQL(
-                        "UPDATE tasks SET moved_from = day_id, day_id = ?, updated_at = ? WHERE id = ?",
+                        "UPDATE tasks SET moved_from = day_id, day_id = ?, ord = 0, updated_at = ? WHERE id = ?",
                         arrayOf<Any>(targetDayId, now, id)
                     )
                 }
@@ -591,7 +593,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             tasks.update { list ->
                 list.orEmpty().map {
                     if (it.id in ids) {
-                        it.copy(dayId = targetDayId, movedFromDayId = it.dayId, updatedAt = Timestamp(now))
+                        it.copy(dayId = targetDayId, movedFromDayId = it.dayId, order = 0L, updatedAt = Timestamp(now))
                     } else {
                         it
                     }
