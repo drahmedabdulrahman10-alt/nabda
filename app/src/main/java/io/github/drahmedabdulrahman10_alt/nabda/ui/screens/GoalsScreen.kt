@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import io.github.drahmedabdulrahman10_alt.nabda.util.goalsLabel
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -98,12 +99,11 @@ import androidx.compose.foundation.text.BasicTextField
 @Composable
 fun GoalsScreen(
     uiState: UiState<GoalsScreenData>,
-    statusBanner: String?,
-    onClearStatusBanner: () -> Unit,
     viewModel: GoalsViewModel,
     modifier: Modifier = Modifier
 ) {
     val notifier = io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier.current
+    ShowMessages(viewModel.message, viewModel::clearMessage)
 
     var showAddOrEditDialog by remember { mutableStateOf(false) }
     var editingGoal by remember { mutableStateOf<Goal?>(null) }
@@ -176,31 +176,6 @@ fun GoalsScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (!statusBanner.isNullOrBlank()) {
-                        item {
-                            Surface(
-                                color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = RoundedCornerShape(14.dp),
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = statusBanner,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    TextButton(onClick = onClearStatusBanner) { Text("إغلاق") }
-                                }
-                            }
-                        }
-                    }
-
                     item {
                         Row(
                             modifier = Modifier
@@ -256,11 +231,11 @@ fun GoalsScreen(
                                     isWeekFocus = goal.focusWeekId == data.thisWeekId,
                                     stepDates = data.stepDates,
                                     onToggleOpen = { if (goalOpen) openGoals -= goal.id else openGoals += goal.id },
-                                    onToggleGoalCompleted = { viewModel.toggleGoalCompleted(goal) },
-                                    onToggleMilestone = { viewModel.toggleGoalMilestone(goal, it) },
-                                    onRenameMilestone = { id, title -> viewModel.renameMilestone(goal, id, title) },
+                                    onToggleGoalCompleted = { viewModel.toggleGoalCompleted(goal.id) },
+                                    onToggleMilestone = { viewModel.toggleGoalMilestone(goal.id, it) },
+                                    onRenameMilestone = { id, title -> viewModel.renameMilestone(goal.id, id, title) },
                                     onSendMilestone = { ms -> sendingStep = goal to ms },
-                                    onAdjustProgress = { viewModel.updateGoalProgress(goal, it) },
+                                    onAdjustProgress = { viewModel.adjustGoalProgress(goal.id, it) },
                                     onToggleWeekFocus = { viewModel.toggleFocusThisWeek(goal) },
                                     onEdit = {
                                         editingGoal = goal
@@ -268,7 +243,7 @@ fun GoalsScreen(
                                     },
                                     onDelete = {
                                         viewModel.deleteGoal(goal.id)
-                                        notifier.show("تم حذف الهدف") { viewModel.updateGoal(goal) }
+                                        notifier.show("تم حذف الهدف") { viewModel.updateGoal(goal, saved = null) }
                                     }
                                 )
                             }
@@ -285,7 +260,7 @@ fun GoalsScreen(
             onDismiss = { sendingStep = null },
             onPick = { date ->
                 sendingStep = null
-                viewModel.sendMilestoneToDay(goal, step.id, date)
+                viewModel.sendMilestoneToDay(goal.id, step.id, date)
             }
         )
     }
@@ -493,10 +468,10 @@ private fun GoalRow(
                 }
                 if (goal.milestones.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { onAdjustProgress((progress - 10).coerceAtLeast(0)) }, enabled = progress > 0) {
+                        OutlinedButton(onClick = { onAdjustProgress(-10) }, enabled = progress > 0) {
                             Text("−10%")
                         }
-                        OutlinedButton(onClick = { onAdjustProgress((progress + 10).coerceAtMost(100)) }, enabled = progress < 100) {
+                        OutlinedButton(onClick = { onAdjustProgress(10) }, enabled = progress < 100) {
                             Text("+10%")
                         }
                     }

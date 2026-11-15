@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda
 
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -323,11 +324,8 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                         NabdaDestination.GOALS -> {
                             val goalsViewModel = nabdaViewModel { GoalsViewModel(it, LOCAL_USER_ID) }
                             val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
-                            val banner by goalsViewModel.statusBanner.collectAsStateWithLifecycle()
                             GoalsScreen(
                                 uiState = goalsState,
-                                statusBanner = banner,
-                                onClearStatusBanner = goalsViewModel::clearStatusBanner,
                                 viewModel = goalsViewModel,
                                 modifier = contentModifier
                             )
@@ -335,11 +333,8 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                         NabdaDestination.SETTINGS -> {
                             val settingsViewModel = nabdaViewModel { SettingsViewModel(it, LOCAL_USER_ID) }
                             val settingsState by settingsViewModel.settingsState.collectAsStateWithLifecycle()
-                            val message by settingsViewModel.saveMessage.collectAsStateWithLifecycle()
                             SettingsScreen(
                                 settingsState = settingsState,
-                                saveMessage = message,
-                                onClearMessage = settingsViewModel::clearMessage,
                                 viewModel = settingsViewModel,
                                 modifier = contentModifier
                             )
@@ -364,13 +359,14 @@ private fun CalendarDestination(
     val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it, LOCAL_USER_ID) }
     val weeksState by weeksViewModel.uiState.collectAsStateWithLifecycle()
     val data = (weeksState as? UiState.Success)?.data ?: WeeksDashboardData()
-    ShowViewModelMessages(weeksViewModel)
+    ShowMessages(weeksViewModel.statusBannerMessage, weeksViewModel::clearStatusBanner)
 
     var reflectionWeekStart by remember { mutableStateOf<Date?>(null) }
     var openTask by remember { mutableStateOf<DailyTask?>(null) }
     val goalsViewModel = nabdaViewModel { GoalsViewModel(it, LOCAL_USER_ID) }
     val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
     val goalsData = (goalsState as? UiState.Success)?.data
+    ShowMessages(goalsViewModel.message, goalsViewModel::clearMessage)
     val notifier = LocalNotifier.current
 
     InteractiveCalendarView(
@@ -461,19 +457,6 @@ private fun WeeksDashboardData.reflectionFor(weekStart: Date): String {
     return weeks.firstOrNull { it.week.id == id }?.week?.reflection.orEmpty()
 }
 
-/** Shows the calendar view model's one-off messages (task moved, task added, import done) as snackbars. */
-@Composable
-private fun ShowViewModelMessages(weeksViewModel: WeeksDashboardViewModel) {
-    val notifier = LocalNotifier.current
-    val banner by weeksViewModel.statusBannerMessage.collectAsStateWithLifecycle()
-    LaunchedEffect(banner) {
-        banner?.let {
-            notifier.show(it)
-            weeksViewModel.clearStatusBanner()
-        }
-    }
-}
-
 @Composable
 private fun MoreScreen(onOpen: (NabdaDestination) -> Unit, modifier: Modifier) {
     var showImport by remember { mutableStateOf(false) }
@@ -508,7 +491,7 @@ private fun ImportScheduleDialog(onDismiss: () -> Unit) {
     val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it, LOCAL_USER_ID) }
     val isImporting by weeksViewModel.isImportingSchedule.collectAsStateWithLifecycle()
     val importError by weeksViewModel.importError.collectAsStateWithLifecycle()
-    ShowViewModelMessages(weeksViewModel)
+    ShowMessages(weeksViewModel.statusBannerMessage, weeksViewModel::clearStatusBanner)
     BulkScheduleImportDialog(
         isImporting = isImporting,
         errorMessage = importError,

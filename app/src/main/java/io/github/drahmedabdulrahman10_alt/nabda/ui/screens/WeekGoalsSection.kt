@@ -77,7 +77,7 @@ fun WeekGoalsSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(goal.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text("${goal.effectiveProgress()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        IconButton(onClick = { viewModel.setFocusWeek(goal, null) }, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = { viewModel.setFocusWeek(goal.id, null) }, modifier = Modifier.size(32.dp)) {
                             Icon(Icons.Default.Close, contentDescription = "إزالة من أهداف الأسبوع", modifier = Modifier.size(16.dp))
                         }
                     }
@@ -95,11 +95,11 @@ fun WeekGoalsSection(
                             step = step,
                             date = data.stepDates["${goal.id}/${step.id}"],
                             editing = editingStepId == step.id,
-                            onToggle = { viewModel.toggleGoalMilestone(goal, step.id) },
+                            onToggle = { viewModel.toggleGoalMilestone(goal.id, step.id) },
                             onStartEdit = { editingStepId = step.id },
                             onFinishEdit = { title ->
                                 editingStepId = null
-                                if (title.isNotBlank() && title.trim() != step.title) viewModel.renameMilestone(goal, step.id, title)
+                                if (title.isNotBlank() && title.trim() != step.title) viewModel.renameMilestone(goal.id, step.id, title)
                             },
                             onSend = { sending = goal to step }
                         )
@@ -141,7 +141,7 @@ fun WeekGoalsSection(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
-                                    viewModel.setFocusWeek(goal, weekId)
+                                    viewModel.setFocusWeek(goal.id, weekId)
                                     picking = false
                                 }
                                 .padding(vertical = 10.dp, horizontal = 4.dp)
@@ -166,7 +166,7 @@ fun WeekGoalsSection(
             onDismiss = { sending = null },
             onPick = { date ->
                 sending = null
-                viewModel.sendMilestoneToDay(goal, step.id, date)
+                viewModel.sendMilestoneToDay(goal.id, step.id, date)
             }
         )
     }

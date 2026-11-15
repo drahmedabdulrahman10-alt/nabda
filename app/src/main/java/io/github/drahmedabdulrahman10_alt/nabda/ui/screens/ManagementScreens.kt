@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -829,12 +830,11 @@ fun QuotesScreen(
 @Composable
 fun SettingsScreen(
     settingsState: UiState<UserSettings>,
-    saveMessage: String?,
-    onClearMessage: () -> Unit,
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    ShowMessages(viewModel.saveMessage, viewModel::clearMessage)
     val clipboardManager = LocalClipboardManager.current
     val isTestingAi by viewModel.isTestingAiConnection.collectAsStateWithLifecycle()
 
@@ -883,36 +883,6 @@ fun SettingsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                if (!saveMessage.isNullOrBlank()) {
-                    item {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("settings_status_banner")
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = saveMessage,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                TextButton(onClick = onClearMessage) {
-                                    Text("حسناً")
-                                }
-                            }
-                        }
-                    }
-                }
-
                 // Android 13+ Runtime Notification Permission Card
                 if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     item {

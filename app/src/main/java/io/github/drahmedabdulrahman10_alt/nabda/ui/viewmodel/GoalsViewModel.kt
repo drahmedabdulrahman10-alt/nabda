@@ -15,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -34,8 +33,9 @@ class GoalsViewModel(
     private val currentUserId: String
 ) : ViewModel() {
 
-    private val _statusBanner = MutableStateFlow<String?>(null)
-    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+    // A short message for the screen to show (and then clear) with the app's Notifier.
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
 
     val uiState: StateFlow<UiState<GoalsScreenData>> = combine(
         repository.observeGoals(currentUserId),
@@ -73,8 +73,8 @@ class GoalsViewModel(
             initialValue = UiState.Loading
         )
 
-    fun clearStatusBanner() {
-        _statusBanner.value = null
+    fun clearMessage() {
+        _message.value = null
     }
 
     fun createGoal(
@@ -87,96 +87,71 @@ class GoalsViewModel(
     ) {
         if (title.isBlank()) return
         viewModelScope.launch {
-            val result = repository.createGoal(
+            repository.createGoal(
                 title = title.trim(),
                 description = description?.trim()?.takeIf { it.isNotBlank() },
                 timeframe = timeframe,
                 periodLabel = periodLabel.trim(),
                 progress = progress,
                 milestones = milestones
-            )
-            result.fold(
-                onSuccess = {
-                    _statusBanner.value = "تمت إضافة الهدف «${title.trim()}» "
-                },
-                onFailure = { err ->
-                    _statusBanner.value = err.localizedMessage ?: "تعذّر حفظ الهدف الجديد"
-                }
+            ).fold(
+                onSuccess = { _message.value = "تمت إضافة الهدف" },
+                onFailure = { _message.value = "تعذّر حفظ الهدف" }
             )
         }
     }
 
-    fun updateGoal(goal: Goal) {
+    /** Saves the goal from the edit dialog ([saved] is then shown), or puts back a deleted one. */
+    fun updateGoal(goal: Goal, saved: String? = "تم حفظ الهدف") {
         if (goal.title.isBlank()) return
         viewModelScope.launch {
-            val result = repository.updateGoal(goal)
-            result.fold(
-                onSuccess = {
-                    _statusBanner.value = "تم تحديث الهدف «${goal.title}»"
-                },
-                onFailure = { err ->
-                    _statusBanner.value = err.localizedMessage ?: "تعذّر تحديث الهدف"
-                }
+            repository.updateGoal(goal).fold(
+                onSuccess = { if (saved != null) _message.value = saved },
+                onFailure = { _message.value = "تعذّر حفظ الهدف" }
             )
         }
     }
 
-    fun toggleGoalCompleted(goal: Goal) {
-        val nextCompleted = !goal.effectiveIsCompleted()
-        viewModelScope.launch {
-            repository.toggleGoalCompleted(goal, nextCompleted)
-        }
+    fun toggleGoalCompleted(goalId: String) {
+        viewModelScope.launch { repository.toggleGoalCompleted(goalId) }
     }
 
-    fun toggleGoalMilestone(goal: Goal, milestoneId: String) {
-        viewModelScope.launch {
-            repository.toggleGoalMilestone(goal, milestoneId)
-        }
+    fun toggleGoalMilestone(goalId: String, milestoneId: String) {
+        viewModelScope.launch { repository.toggleGoalMilestone(goalId, milestoneId) }
     }
 
-    fun updateGoalProgress(goal: Goal, newProgress: Int) {
-        viewModelScope.launch {
-            repository.updateGoalProgress(goal, newProgress.coerceIn(0, 100))
-        }
+    fun adjustGoalProgress(goalId: String, delta: Int) {
+        viewModelScope.launch { repository.adjustGoalProgress(goalId, delta) }
     }
 
-    /** Saves a change to a goal without a status message (step edits happen often). */
-    fun saveGoalQuietly(goal: Goal) {
-        viewModelScope.launch { repository.updateGoal(goal) }
-    }
-
-    fun renameMilestone(goal: Goal, milestoneId: String, title: String) {
+    fun renameMilestone(goalId: String, milestoneId: String, title: String) {
         if (title.isBlank()) return
-        saveGoalQuietly(goal.copy(milestones = goal.milestones.map { if (it.id == milestoneId) it.copy(title = title.trim()) else it }))
+        viewModelScope.launch { repository.renameGoalMilestone(goalId, milestoneId, title) }
     }
 
-    fun sendMilestoneToDay(goal: Goal, milestoneId: String, date: Date) {
+    fun sendMilestoneToDay(goalId: String, milestoneId: String, date: Date) {
         viewModelScope.launch {
-            repository.sendMilestoneToDay(goal, milestoneId, date).onSuccess {
-                _statusBanner.value = "أُرسلت الخطوة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}"
-            }
+            repository.sendMilestoneToDay(goalId, milestoneId, date).fold(
+                onSuccess = { _message.value = "أُرسلت الخطوة إلى ${ArabicCalendarUtils.formatGregorianArabic(date)}" },
+                onFailure = { _message.value = "تعذّر إرسال الخطوة" }
+            )
         }
     }
 
-    fun setFocusWeek(goal: Goal, weekId: String?) {
-        viewModelScope.launch { repository.setGoalFocusWeek(goal, weekId) }
+    fun setFocusWeek(goalId: String, weekId: String?) {
+        viewModelScope.launch { repository.setGoalFocusWeek(goalId, weekId) }
     }
 
     fun toggleFocusThisWeek(goal: Goal) {
         val week = currentWeekId()
-        viewModelScope.launch { repository.setGoalFocusWeek(goal, if (goal.focusWeekId == week) null else week) }
+        setFocusWeek(goal.id, if (goal.focusWeekId == week) null else week)
     }
 
     private fun currentWeekId(): String =
         ArabicCalendarUtils.buildWeekId(currentUserId, ArabicCalendarUtils.getSaturdayOfWeek(Date()))
 
     fun deleteGoal(goalId: String) {
-        viewModelScope.launch {
-            val result = repository.deleteGoal(goalId)
-            if (result.isSuccess) {
-                _statusBanner.value = "تم حذف الهدف"
-            }
-        }
+        viewModelScope.launch { repository.deleteGoal(goalId) }
     }
 
     companion object {
