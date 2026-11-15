@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import android.content.Context
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.Notifier
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
@@ -46,14 +47,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.FormatQuote
-import androidx.compose.material.icons.filled.Redo
+import androidx.compose.material.icons.automirrored.filled.Redo
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -576,7 +577,7 @@ private fun RemindersBlock(
                     IconButton(
                         onClick = { launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name) }
                     ) {
-                        Icon(Icons.Default.Chat, contentDescription = "رسالة واتساب")
+                        Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "رسالة واتساب")
                     }
                     IconButton(onClick = { onContactDone(suggestedContact) }) {
                         Icon(Icons.Default.Check, contentDescription = "تم التواصل")
@@ -717,7 +718,7 @@ private fun TaskRow(
                     .padding(horizontal = 16.dp)
             ) {
                 if (toEnd) {
-                    Icon(Icons.Default.Redo, contentDescription = null)
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
                     Text("لليوم التالي", style = MaterialTheme.typography.labelLarge)
                 } else if (toStart) {
@@ -1027,8 +1028,9 @@ internal fun TaskEditSheet(
                             Icons.Default.Close,
                             contentDescription = "إلغاء التذكير",
                             modifier = Modifier
-                                .size(FilterChipDefaults.IconSize)
+                                .minimumInteractiveComponentSize()
                                 .clickable { reminder = null }
+                                .size(FilterChipDefaults.IconSize)
                         )
                     }
                 } else {
@@ -1063,7 +1065,7 @@ internal fun TaskEditSheet(
             Spacer(Modifier.height(8.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedButton(onClick = onPostpone) {
-                    Icon(Icons.Default.Redo, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.Redo, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("لليوم التالي")
                 }

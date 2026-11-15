@@ -1260,10 +1260,10 @@ fun SettingsScreen(
 
                                 if (draft.useRandomTimeForQuotes) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TimeButton("من", draft.quoteRandomStartHour, 0, Modifier.weight(1f)) { h, _ ->
+                                        TimeButton("من", draft.quoteRandomStartHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
                                             draft = draft.copy(quoteRandomStartHour = h)
                                         }
-                                        TimeButton("إلى", draft.quoteRandomEndHour, 0, Modifier.weight(1f)) { h, _ ->
+                                        TimeButton("إلى", draft.quoteRandomEndHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
                                             draft = draft.copy(quoteRandomEndHour = h)
                                         }
                                     }
@@ -1336,10 +1336,10 @@ fun SettingsScreen(
 
                                 if (draft.useRandomTimeForContacts) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TimeButton("من", draft.contactRandomStartHour, 0, Modifier.weight(1f)) { h, _ ->
+                                        TimeButton("من", draft.contactRandomStartHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
                                             draft = draft.copy(contactRandomStartHour = h)
                                         }
-                                        TimeButton("إلى", draft.contactRandomEndHour, 0, Modifier.weight(1f)) { h, _ ->
+                                        TimeButton("إلى", draft.contactRandomEndHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
                                             draft = draft.copy(contactRandomEndHour = h)
                                         }
                                     }

@@ -24,6 +24,7 @@ fun TimeButton(
     hour: Int,
     minute: Int,
     modifier: Modifier = Modifier,
+    wholeHours: Boolean = false,
     onPick: (hour: Int, minute: Int) -> Unit
 ) {
     val context = LocalContext.current
@@ -31,7 +32,10 @@ fun TimeButton(
         onClick = {
             TimePickerDialog(
                 context,
-                { _, h, m -> onPick(h, m) },
+                { _, h, m ->
+                    // Some settings keep hours only: round to the nearest hour so the button shows what is saved.
+                    if (wholeHours) onPick((h + if (m >= 30) 1 else 0).coerceAtMost(23), 0) else onPick(h, m)
+                },
                 hour.coerceIn(0, 23),
                 minute.coerceIn(0, 59),
                 DateFormat.is24HourFormat(context)

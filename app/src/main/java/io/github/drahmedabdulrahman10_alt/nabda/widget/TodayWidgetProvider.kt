@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.widget
 
+import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
+import java.util.Calendar
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import android.app.PendingIntent
@@ -45,6 +47,10 @@ class TodayWidgetProvider : AppWidgetProvider() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_MIDNIGHT) {
+            runAsync { update(context.applicationContext) }
+            return
+        }
         if (intent.action != ACTION_TOGGLE_TASK) {
             super.onReceive(context, intent)
             return
@@ -74,6 +80,26 @@ class TodayWidgetProvider : AppWidgetProvider() {
         const val ACTION_QUICK_ADD = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_QUICK_ADD"
         private const val ACTION_TOGGLE_TASK = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_TOGGLE"
         private const val EXTRA_TASK_ID = "task_id"
+        private const val ACTION_MIDNIGHT = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_MIDNIGHT"
+        private const val REQUEST_MIDNIGHT = 4001
+
+        /** Redraws the widget just after midnight, so it never shows yesterday's tasks for long. */
+        private fun scheduleMidnight(context: Context) {
+            val next = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 5)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val pending = PendingIntent.getBroadcast(
+                context,
+                REQUEST_MIDNIGHT,
+                Intent(context, TodayWidgetProvider::class.java).setAction(ACTION_MIDNIGHT),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            NabdaNotificationEngine.setAlarm(context, next.timeInMillis, pending)
+        }
 
         /** One widget line: the tappable row, the task text and the tag/time beside it. */
         private class Row(val row: Int, val text: Int, val tag: Int, val dot: Int)
@@ -92,6 +118,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, TodayWidgetProvider::class.java))
             if (ids.isEmpty()) return
+            scheduleMidnight(context)
 
             val now = Date()
             val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, now)

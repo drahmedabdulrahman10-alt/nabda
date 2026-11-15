@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.components
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Stable
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityHighContainerDark
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityMediumContainerDark
@@ -706,9 +707,11 @@ private fun CalendarDayQuickDialog(
                                     },
                                     contentDescription = null,
                                     tint = chipAccent,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier
+                                        .minimumInteractiveComponentSize()
                                         .clip(CircleShape)
                                         .clickable { onToggleTask(task) }
+                                        .size(18.dp)
                                 )
                                 Text(
                                     text = task.title,

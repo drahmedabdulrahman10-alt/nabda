@@ -77,7 +77,7 @@ fun WeekGoalsSection(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(goal.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                         Text("${goal.effectiveProgress()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        IconButton(onClick = { viewModel.setFocusWeek(goal.id, null) }, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = { viewModel.setFocusWeek(goal.id, null) }) {
                             Icon(Icons.Default.Close, contentDescription = "إزالة من أهداف الأسبوع", modifier = Modifier.size(16.dp))
                         }
                     }

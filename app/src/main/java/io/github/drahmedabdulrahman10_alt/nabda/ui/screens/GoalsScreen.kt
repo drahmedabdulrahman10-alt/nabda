@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import androidx.compose.material3.minimumInteractiveComponentSize
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import io.github.drahmedabdulrahman10_alt.nabda.util.goalsLabel
 import androidx.compose.animation.AnimatedVisibility
@@ -565,6 +566,7 @@ internal fun StepRow(
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier
+                                .minimumInteractiveComponentSize()
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable(onClick = onSend)
                                 .padding(horizontal = 6.dp, vertical = 8.dp)
@@ -832,7 +834,7 @@ private fun AddOrEditGoalDialog(
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { milestones.removeAt(idx) }, modifier = Modifier.size(32.dp)) {
+                        IconButton(onClick = { milestones.removeAt(idx) }) {
                             Icon(Icons.Default.Close, contentDescription = "حذف الخطوة", modifier = Modifier.size(16.dp))
                         }
                     }
