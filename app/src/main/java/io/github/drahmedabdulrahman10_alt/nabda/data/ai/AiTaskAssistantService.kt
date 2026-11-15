@@ -204,7 +204,6 @@ class AiTaskAssistantService {
             headers = mapOf(
                 "Authorization" to "Bearer $apiKey",
                 "Content-Type" to "application/json; charset=utf-8",
-                "HTTP-Referer" to "https://nabda.app",
                 "X-Title" to "Nabda App"
             ),
             bodyJson = payload.toString()

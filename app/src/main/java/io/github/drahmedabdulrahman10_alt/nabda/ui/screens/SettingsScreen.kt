@@ -1,5 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import androidx.compose.runtime.produceState
@@ -391,6 +393,8 @@ fun SettingsScreen(
                                 } else {
                                     PasswordVisualTransformation()
                                 },
+                                // A password field, so the keyboard does not learn the key or suggest it elsewhere.
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                                 trailingIcon = {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(

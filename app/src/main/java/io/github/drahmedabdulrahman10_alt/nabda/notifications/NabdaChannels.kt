@@ -7,7 +7,6 @@ import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import io.github.drahmedabdulrahman10_alt.nabda.R
 import androidx.core.app.NotificationManagerCompat
@@ -98,7 +97,6 @@ object NabdaChannels {
     }
 
     fun ensureCreated(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val wanted = Kind.entries.flatMap { kind ->
             listOf(false, true).map { loud ->
