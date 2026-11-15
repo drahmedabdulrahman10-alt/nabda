@@ -13,7 +13,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,31 +26,19 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Chat
-import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.DeleteOutline
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -60,8 +47,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,7 +62,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -87,25 +71,17 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchPhoneDialer
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchWhatsAppChat
-import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AmiriFontFamily
-import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyScreenData
-import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.SettingsViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
 import androidx.compose.foundation.border
@@ -115,715 +91,6 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
-
-/**
- * 4. Fixed Tasks Management (`FixedTasksScreen`)
- */
-@Composable
-fun FixedTasksScreen(
-    uiState: UiState<DailyScreenData>,
-    viewModel: DailyTasksViewModel,
-    modifier: Modifier = Modifier
-) {
-    val notifier = LocalNotifier.current
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingHabit by remember { mutableStateOf<FixedTask?>(null) }
-
-    val habits = (uiState as? UiState.Success)?.data?.allFixedTasks ?: emptyList()
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
-                modifier = Modifier.testTag("add_fixed_task_fab"),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("إضافة مهمة يومية") }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .testTag("fixed_tasks_management_list"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                // The screen title is already in the top bar; keep only a one-line hint here.
-                Text(
-                    text = "حدّد ما تكرره كل يوم ووقت التذكير.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-
-            items(habits, key = { it.id }) { habit ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("manage_habit_card_${habit.id}"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = habit.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = repeatLabel(habit),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (habit.reminderEnabled) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(
-                                        imageVector = Icons.Default.AccessTime,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
-                                        tint = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.width(4.dp))
-                                    Text(
-                                        text = "تذكير يومي الساعة ${formatClock(habit.reminderHour, habit.reminderMinute)}",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                            }
-                        }
-                        Switch(
-                            checked = habit.isActive,
-                            onCheckedChange = { active ->
-                                viewModel.updateFixedTask(habit.copy(isActive = active))
-                            }
-                        )
-                        IconButton(onClick = { editingHabit = habit }) {
-                            Icon(Icons.Default.Edit, contentDescription = "تعديل المهمة")
-                        }
-                        IconButton(onClick = {
-                            viewModel.deleteFixedTask(habit.id)
-                            notifier.show("تم حذف «${habit.title}»") { viewModel.restoreFixedTask(habit) }
-                        }) {
-                            Icon(
-                                Icons.Default.DeleteOutline,
-                                contentDescription = "حذف المهمة",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAddDialog || editingHabit != null) {
-        val target = editingHabit
-        var title by remember(target) { mutableStateOf(target?.title.orEmpty()) }
-        var thresholdStr by remember(target) { mutableStateOf((target?.missedDaysThreshold ?: 5).toString()) }
-        var reminderEnabled by remember(target) { mutableStateOf(target?.reminderEnabled ?: true) }
-        var hour by remember(target) { mutableIntStateOf((target?.reminderHour ?: 7).coerceIn(0, 23)) }
-        var minute by remember(target) { mutableIntStateOf((target?.reminderMinute ?: 0).coerceIn(0, 59)) }
-        var weekDays by remember(target) { mutableStateOf(target?.weekDays ?: FixedTask.EVERY_DAY) }
-
-        AlertDialog(
-            onDismissRequest = {
-                showAddDialog = false
-                editingHabit = null
-            },
-            title = { Text(if (target == null) "إضافة مهمة يومية" else "تعديل المهمة اليومية") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("اسم المهمة اليومية") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("habit_title_input"),
-                        singleLine = true
-                    )
-                    // Repeat days, Saturday first; at least one day stays selected.
-                    Text("أيام التكرار", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        WEEK_DAY_LETTERS.forEachIndexed { index, letter ->
-                            val bit = 1 shl index
-                            val selected = weekDays and bit != 0
-                            Surface(
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        val next = weekDays xor bit
-                                        if (next != 0) weekDays = next
-                                    }
-                                    .testTag("habit_day_$index")
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Text(
-                                        letter,
-                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                                        style = MaterialTheme.typography.labelLarge
-                                    )
-                                }
-                            }
-                        }
-                    }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("تفعيل التذكير اليومي")
-                        Checkbox(
-                            checked = reminderEnabled,
-                            onCheckedChange = { reminderEnabled = it }
-                        )
-                    }
-                    if (reminderEnabled) {
-                        TimeButton(
-                            "وقت التذكير",
-                            hour,
-                            minute,
-                            Modifier.fillMaxWidth()
-                        ) { h, m ->
-                            hour = h
-                            minute = m
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        val threshold = (thresholdStr.toIntOrNull() ?: 5).coerceIn(1, 365)
-                        if (target == null) {
-                            viewModel.addFixedTask(
-                                title = title,
-                                missedDaysThreshold = threshold,
-                                reminderEnabled = reminderEnabled,
-                                reminderHour = hour,
-                                reminderMinute = minute,
-                                nextOrder = habits.size + 1,
-                                weekDays = weekDays
-                            )
-                        } else {
-                            viewModel.updateFixedTask(
-                                target.copy(
-                                    title = title.trim(),
-                                    missedDaysThreshold = threshold,
-                                    reminderEnabled = reminderEnabled,
-                                    reminderHour = hour,
-                                    reminderMinute = minute,
-                                    weekDays = weekDays
-                                )
-                            )
-                        }
-                        showAddDialog = false
-                        editingHabit = null
-                    },
-                    enabled = title.isNotBlank(),
-                    modifier = Modifier.testTag("save_habit_button")
-                ) {
-                    Text("حفظ")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showAddDialog = false
-                        editingHabit = null
-                    }
-                ) {
-                    Text("إلغاء")
-                }
-            }
-        )
-    }
-}
-
-/** A small preview of a theme (its page, card and accent colours) with its name. */
-@Composable
-private fun ThemeOption(
-    theme: AppTheme,
-    night: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = if (night) theme.dark else theme.light
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(14.dp)
-            )
-            .clickable(onClick = onClick)
-            .testTag("theme_option_${theme.name}")
-            .padding(vertical = 10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 56.dp, height = 34.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(colors.background)
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(9.dp))
-                .padding(5.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 30.dp, height = 8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(colors.surface)
-                    .align(Alignment.TopStart)
-            )
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary)
-                    .align(Alignment.BottomEnd)
-            )
-            Box(
-                modifier = Modifier
-                    .size(width = 18.dp, height = 8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(colors.secondaryContainer)
-                    .align(Alignment.BottomStart)
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = theme.titleAr,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-        )
-    }
-}
-
-private val WEEK_DAY_LETTERS = listOf("س", "ح", "ن", "ث", "ر", "خ", "ج")
-private val WEEK_DAY_NAMES = listOf("السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة")
-
-private fun repeatLabel(habit: FixedTask): String =
-    if (habit.isEveryDay) {
-        "كل يوم"
-    } else {
-        WEEK_DAY_NAMES.filterIndexed { index, _ -> habit.weekDays and (1 shl index) != 0 }.joinToString("، ")
-    }
-
-/**
- * 5. Kinship & Contacts Management (`ContactsScreen`)
- */
-@Composable
-fun ContactsScreen(
-    uiState: UiState<DailyScreenData>,
-    viewModel: DailyTasksViewModel,
-    modifier: Modifier = Modifier
-) {
-    val notifier = LocalNotifier.current
-    val context = LocalContext.current
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingContact by remember { mutableStateOf<Contact?>(null) }
-
-    val contacts = (uiState as? UiState.Success)?.data?.allContacts ?: emptyList()
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
-                modifier = Modifier.testTag("add_contact_fab"),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("إضافة قريب") }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .testTag("contacts_management_list"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "الأقارب المثبّتون (كالوالدين) يظهرون يومياً في قائمة المتابعة، بينما يتم التناوب تلقائياً على بقية الأقارب كل يوم.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
-                        )
-                    }
-                }
-            }
-
-            items(contacts, key = { it.id }) { contact ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("manage_contact_card_${contact.id}"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp)
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = contact.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (contact.isPinned) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.Default.PushPin,
-                                            contentDescription = "تثبيت يومي",
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "مثبّت يومياً",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = contact.phone,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-
-                            IconButton(onClick = { launchPhoneDialer(context, contact.phone) }) {
-                                Icon(
-                                    Icons.Default.Call,
-                                    contentDescription = "اتصال",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            IconButton(onClick = { launchWhatsAppChat(context, contact.phone, contact.name) }) {
-                                Icon(
-                                    Icons.AutoMirrored.Filled.Chat,
-                                    contentDescription = "واتساب",
-                                    tint = MaterialTheme.colorScheme.tertiary
-                                )
-                            }
-                            IconButton(onClick = { editingContact = contact }) {
-                                Icon(Icons.Default.Edit, contentDescription = "تعديل")
-                            }
-                            IconButton(onClick = {
-                                viewModel.deleteContact(contact.id)
-                                notifier.show("تم حذف «${contact.name}»") { viewModel.restoreContact(contact) }
-                            }) {
-                                Icon(
-                                    Icons.Default.DeleteOutline,
-                                    contentDescription = "حذف",
-                                    tint = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAddDialog || editingContact != null) {
-        val target = editingContact
-        var name by remember(target) { mutableStateOf(target?.name.orEmpty()) }
-        var phone by remember(target) { mutableStateOf(target?.phone.orEmpty()) }
-        var isPinned by remember(target) { mutableStateOf(target?.isPinned ?: false) }
-
-        AlertDialog(
-            onDismissRequest = {
-                showAddDialog = false
-                editingContact = null
-            },
-            title = { Text(if (target == null) "إضافة قريب (صلة رحم)" else "تعديل بيانات القريب") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = name,
-                        onValueChange = { name = it },
-                        label = { Text("صلة القرابة أو الاسم (مثال: الوالدة، العم أحمد)") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("contact_name_input"),
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = phone,
-                        onValueChange = { phone = it },
-                        label = { Text("رقم الهاتف (مع رمز الدولة لواتساب)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("contact_phone_input"),
-                        singleLine = true
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text("تثبيت يومي (يظهر كل يوم كالوالدين)")
-                        Checkbox(
-                            checked = isPinned,
-                            onCheckedChange = { isPinned = it }
-                        )
-                    }
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (target == null) {
-                            viewModel.addContact(name, phone, isPinned)
-                        } else {
-                            viewModel.updateContact(
-                                target.copy(
-                                    name = name.trim(),
-                                    phone = phone.trim(),
-                                    isPinned = isPinned
-                                )
-                            )
-                        }
-                        showAddDialog = false
-                        editingContact = null
-                    },
-                    enabled = name.isNotBlank() && phone.isNotBlank(),
-                    modifier = Modifier.testTag("save_contact_button")
-                ) {
-                    Text("حفظ")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showAddDialog = false
-                        editingContact = null
-                    }
-                ) {
-                    Text("إلغاء")
-                }
-            }
-        )
-    }
-}
-
-/**
- * 6. Quotes Library (`QuotesScreen`)
- */
-@Composable
-fun QuotesScreen(
-    uiState: UiState<DailyScreenData>,
-    viewModel: DailyTasksViewModel,
-    modifier: Modifier = Modifier
-) {
-    val notifier = LocalNotifier.current
-    var showAddDialog by remember { mutableStateOf(false) }
-    var editingQuote by remember { mutableStateOf<Quote?>(null) }
-
-    val quotes = (uiState as? UiState.Success)?.data?.allQuotes ?: emptyList()
-
-    Scaffold(
-        modifier = modifier.fillMaxSize(),
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAddDialog = true },
-                modifier = Modifier.testTag("add_quote_fab"),
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("إضافة حكمة أو آية") }
-            )
-        }
-    ) { innerPadding ->
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .testTag("quotes_library_list"),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                    )
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Text(
-                            text = "تظهر هذه الآيات والحِكم بالتناوب في بطاقة حكمة اليوم وفي إشعارها.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer.copy(alpha = 0.85f)
-                        )
-                    }
-                }
-            }
-
-            items(quotes, key = { it.id }) { quote ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("quote_item_card_${quote.id}"),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.Top) {
-                            Icon(
-                                imageVector = Icons.Default.FormatQuote,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.secondary,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = quote.text,
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = AmiriFontFamily
-                                    )
-                                )
-                                if (!quote.author.isNullOrBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Text(
-                                        text = "— ${quote.author}",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
-                                }
-                            }
-                            if (!quote.id.startsWith("default_")) {
-                                IconButton(onClick = { editingQuote = quote }) {
-                                    Icon(Icons.Default.Edit, contentDescription = "تعديل الاقتباس")
-                                }
-                                IconButton(onClick = {
-                                    viewModel.deleteQuote(quote.id)
-                                    notifier.show("تم حذف الاقتباس") { viewModel.restoreQuote(quote) }
-                                }) {
-                                    Icon(
-                                        Icons.Default.DeleteOutline,
-                                        contentDescription = "حذف الاقتباس",
-                                        tint = MaterialTheme.colorScheme.error
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAddDialog || editingQuote != null) {
-        val target = editingQuote
-        var text by remember(target) { mutableStateOf(target?.text.orEmpty()) }
-        var author by remember(target) { mutableStateOf(target?.author.orEmpty()) }
-
-        AlertDialog(
-            onDismissRequest = {
-                showAddDialog = false
-                editingQuote = null
-            },
-            title = { Text(if (target == null) "إضافة آية أو حكمة جديدة" else "تعديل الاقتباس") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { text = it },
-                        label = { Text("نص الآية أو الحكمة") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp)
-                            .testTag("quote_text_input"),
-                        maxLines = 4
-                    )
-                    OutlinedTextField(
-                        value = author,
-                        onValueChange = { author = it },
-                        label = { Text("المصدر أو القائل (اختياري)") },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("quote_author_input"),
-                        singleLine = true
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (target == null) {
-                            viewModel.addQuote(text, author.takeIf { it.isNotBlank() })
-                        } else {
-                            viewModel.updateQuote(target.id, text, author.takeIf { it.isNotBlank() })
-                        }
-                        showAddDialog = false
-                        editingQuote = null
-                    },
-                    enabled = text.isNotBlank(),
-                    modifier = Modifier.testTag("save_quote_button")
-                ) {
-                    Text("حفظ")
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showAddDialog = false
-                        editingQuote = null
-                    }
-                ) {
-                    Text("إلغاء")
-                }
-            }
-        )
-    }
-}
 
 /**
  * 7. User Settings, AI Provider Configuration & Smart Notification Engine (`SettingsScreen`)
@@ -1565,3 +832,66 @@ private fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings)
         }
     }
 }
+
+/** A small preview of a theme (its page, card and accent colours) with its name. */
+@Composable
+private fun ThemeOption(
+    theme: AppTheme,
+    night: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = if (night) theme.dark else theme.light
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = modifier
+            .clip(RoundedCornerShape(14.dp))
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                shape = RoundedCornerShape(14.dp)
+            )
+            .clickable(onClick = onClick)
+            .testTag("theme_option_${theme.name}")
+            .padding(vertical = 10.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 56.dp, height = 34.dp)
+                .clip(RoundedCornerShape(9.dp))
+                .background(colors.background)
+                .border(1.dp, colors.outlineVariant, RoundedCornerShape(9.dp))
+                .padding(5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 30.dp, height = 8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(colors.surface)
+                    .align(Alignment.TopStart)
+            )
+            Box(
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary)
+                    .align(Alignment.BottomEnd)
+            )
+            Box(
+                modifier = Modifier
+                    .size(width = 18.dp, height = 8.dp)
+                    .clip(RoundedCornerShape(4.dp))
+                    .background(colors.secondaryContainer)
+                    .align(Alignment.BottomStart)
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            text = theme.titleAr,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+        )
+    }
+}
+

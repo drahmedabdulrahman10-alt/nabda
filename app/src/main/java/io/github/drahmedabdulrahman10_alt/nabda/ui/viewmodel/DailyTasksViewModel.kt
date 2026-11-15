@@ -273,7 +273,6 @@ class DailyTasksViewModel(
 
     fun addFixedTask(
         title: String,
-        missedDaysThreshold: Int,
         reminderEnabled: Boolean,
         reminderHour: Int,
         reminderMinute: Int,
@@ -285,7 +284,6 @@ class DailyTasksViewModel(
             repository.createFixedTask(
                 title = title.trim(),
                 order = nextOrder,
-                missedDaysThreshold = missedDaysThreshold,
                 reminderEnabled = reminderEnabled,
                 reminderHour = reminderHour,
                 reminderMinute = reminderMinute,

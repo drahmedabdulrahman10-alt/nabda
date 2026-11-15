@@ -1,0 +1,311 @@
+package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
+
+import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
+import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyScreenData
+import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
+import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
+import androidx.compose.foundation.border
+
+/**
+ * 4. Fixed Tasks Management (`FixedTasksScreen`)
+ */
+@Composable
+fun FixedTasksScreen(
+    uiState: UiState<DailyScreenData>,
+    viewModel: DailyTasksViewModel,
+    modifier: Modifier = Modifier
+) {
+    val notifier = LocalNotifier.current
+    var showAddDialog by remember { mutableStateOf(false) }
+    var editingHabit by remember { mutableStateOf<FixedTask?>(null) }
+
+    val habits = (uiState as? UiState.Success)?.data?.allFixedTasks ?: emptyList()
+
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showAddDialog = true },
+                modifier = Modifier.testTag("add_fixed_task_fab"),
+                icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                text = { Text("إضافة مهمة يومية") }
+            )
+        }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .testTag("fixed_tasks_management_list"),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                // The screen title is already in the top bar; keep only a one-line hint here.
+                Text(
+                    text = "حدّد ما تكرره كل يوم ووقت التذكير.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            items(habits, key = { it.id }) { habit ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("manage_habit_card_${habit.id}"),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = habit.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = repeatLabel(habit),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            if (habit.reminderEnabled) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.AccessTime,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text(
+                                        text = "تذكير يومي الساعة ${formatClock(habit.reminderHour, habit.reminderMinute)}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        Switch(
+                            checked = habit.isActive,
+                            onCheckedChange = { active ->
+                                viewModel.updateFixedTask(habit.copy(isActive = active))
+                            }
+                        )
+                        IconButton(onClick = { editingHabit = habit }) {
+                            Icon(Icons.Default.Edit, contentDescription = "تعديل المهمة")
+                        }
+                        IconButton(onClick = {
+                            viewModel.deleteFixedTask(habit.id)
+                            notifier.show("تم حذف «${habit.title}»") { viewModel.restoreFixedTask(habit) }
+                        }) {
+                            Icon(
+                                Icons.Default.DeleteOutline,
+                                contentDescription = "حذف المهمة",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAddDialog || editingHabit != null) {
+        val target = editingHabit
+        var title by remember(target) { mutableStateOf(target?.title.orEmpty()) }
+        var reminderEnabled by remember(target) { mutableStateOf(target?.reminderEnabled ?: true) }
+        var hour by remember(target) { mutableIntStateOf((target?.reminderHour ?: 7).coerceIn(0, 23)) }
+        var minute by remember(target) { mutableIntStateOf((target?.reminderMinute ?: 0).coerceIn(0, 59)) }
+        var weekDays by remember(target) { mutableStateOf(target?.weekDays ?: FixedTask.EVERY_DAY) }
+
+        AlertDialog(
+            onDismissRequest = {
+                showAddDialog = false
+                editingHabit = null
+            },
+            title = { Text(if (target == null) "إضافة مهمة يومية" else "تعديل المهمة اليومية") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it },
+                        label = { Text("اسم المهمة اليومية") },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("habit_title_input"),
+                        singleLine = true
+                    )
+                    // Repeat days, Saturday first; at least one day stays selected.
+                    Text("أيام التكرار", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        WEEK_DAY_LETTERS.forEachIndexed { index, letter ->
+                            val bit = 1 shl index
+                            val selected = weekDays and bit != 0
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        val next = weekDays xor bit
+                                        if (next != 0) weekDays = next
+                                    }
+                                    .testTag("habit_day_$index")
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        letter,
+                                        color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                        style = MaterialTheme.typography.labelLarge
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("تفعيل التذكير اليومي")
+                        Checkbox(
+                            checked = reminderEnabled,
+                            onCheckedChange = { reminderEnabled = it }
+                        )
+                    }
+                    if (reminderEnabled) {
+                        TimeButton(
+                            "وقت التذكير",
+                            hour,
+                            minute,
+                            Modifier.fillMaxWidth()
+                        ) { h, m ->
+                            hour = h
+                            minute = m
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (target == null) {
+                            viewModel.addFixedTask(
+                                title = title,
+                                reminderEnabled = reminderEnabled,
+                                reminderHour = hour,
+                                reminderMinute = minute,
+                                nextOrder = habits.size + 1,
+                                weekDays = weekDays
+                            )
+                        } else {
+                            viewModel.updateFixedTask(
+                                target.copy(
+                                    title = title.trim(),
+                                    reminderEnabled = reminderEnabled,
+                                    reminderHour = hour,
+                                    reminderMinute = minute,
+                                    weekDays = weekDays
+                                )
+                            )
+                        }
+                        showAddDialog = false
+                        editingHabit = null
+                    },
+                    enabled = title.isNotBlank(),
+                    modifier = Modifier.testTag("save_habit_button")
+                ) {
+                    Text("حفظ")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showAddDialog = false
+                        editingHabit = null
+                    }
+                ) {
+                    Text("إلغاء")
+                }
+            }
+        )
+    }
+}
+
+private val WEEK_DAY_LETTERS = listOf("س", "ح", "ن", "ث", "ر", "خ", "ج")
+
+private fun repeatLabel(habit: FixedTask): String =
+    if (habit.isEveryDay) {
+        "كل يوم"
+    } else {
+        ArabicCalendarUtils.getWeekDayColumnHeaders().filterIndexed { index, _ -> habit.weekDays and (1 shl index) != 0 }.joinToString("، ")
+    }
+

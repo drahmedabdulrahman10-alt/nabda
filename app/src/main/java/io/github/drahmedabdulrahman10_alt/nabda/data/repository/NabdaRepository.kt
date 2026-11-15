@@ -75,7 +75,6 @@ interface NabdaRepository {
     suspend fun createFixedTask(
         title: String,
         order: Int,
-        missedDaysThreshold: Int,
         reminderEnabled: Boolean,
         reminderHour: Int,
         reminderMinute: Int,
@@ -150,7 +149,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
 
     private fun loadAll() {
         val db = database.readableDatabase
-        tasks.value = db.queryAll("tasks") { c ->
+        tasks.value = db.queryAll("tasks", TASK_COLUMNS) { c ->
             DailyTask(
                 id = c.getString(0),
                 dayId = c.getString(1),
@@ -169,12 +168,11 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 pomodoroDone = c.getInt(13)
             )
         }
-        fixedTasks.value = db.queryAll("fixed_tasks") { c ->
+        fixedTasks.value = db.queryAll("fixed_tasks", FIXED_TASK_COLUMNS) { c ->
             FixedTask(
                 id = c.getString(0),
                 title = c.getString(1),
                 order = c.getInt(2),
-                missedDaysThreshold = c.getInt(3),
                 isActive = c.getInt(4) != 0,
                 reminderEnabled = c.getInt(5) != 0,
                 reminderHour = c.getInt(6),
@@ -185,7 +183,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 weekDays = c.getInt(10)
             )
         }
-        fixedCompletions.value = db.queryAll("fixed_task_completions") { c ->
+        fixedCompletions.value = db.queryAll("fixed_task_completions", "fixed_task_id, day_id, completed_at") { c ->
             FixedTaskCompletion(
                 id = "ftc_${c.getString(0)}_${c.getString(1)}",
                 fixedTaskId = c.getString(0),
@@ -194,7 +192,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 userId = LOCAL_USER_ID
             )
         }
-        contacts.value = db.queryAll("contacts") { c ->
+        contacts.value = db.queryAll("contacts", "id, name, phone, active, pinned, last_suggested, created_at") { c ->
             Contact(
                 id = c.getString(0),
                 name = c.getString(1),
@@ -206,7 +204,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 createdAt = Timestamp(c.getLong(6))
             )
         }
-        contactCompletions.value = db.queryAll("contact_completions") { c ->
+        contactCompletions.value = db.queryAll("contact_completions", "contact_id, day_id, completed_at") { c ->
             PinnedContactCompletion(
                 id = "pcc_${c.getString(0)}_${c.getString(1)}",
                 contactId = c.getString(0),
@@ -215,7 +213,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 userId = LOCAL_USER_ID
             )
         }
-        quotes.value = db.queryAll("quotes") { c ->
+        quotes.value = db.queryAll("quotes", "id, text, author, created_at") { c ->
             Quote(
                 id = c.getString(0),
                 text = c.getString(1),
@@ -224,7 +222,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 createdAt = Timestamp(c.getLong(3))
             )
         }
-        goals.value = db.queryAll("goals") { c ->
+        goals.value = db.queryAll("goals", GOAL_COLUMNS) { c ->
             Goal(
                 id = c.getString(0),
                 title = c.getString(1),
@@ -239,8 +237,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 focusWeekId = c.getStringOrNull(9)
             )
         }
-        reflections.value = db.queryAll("week_reflections") { c -> c.getString(0) to c.getString(1) }.toMap()
-        val rawSettings = db.queryAll("kv") { c -> c.getString(0) to c.getString(1) }
+        reflections.value = db.queryAll("week_reflections", "week_id, reflection") { c -> c.getString(0) to c.getString(1) }.toMap()
+        val rawSettings = db.queryAll("kv", "k, v") { c -> c.getString(0) to c.getString(1) }
             .firstOrNull { it.first == KEY_SETTINGS }
             ?.second
         val loadedSettings = rawSettings?.let { SettingsJson.fromJson(it) }
@@ -550,7 +548,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         put("id", id)
         put("title", title.trim().take(200))
         put("ord", order.coerceIn(0, 10000))
-        put("missed_threshold", missedDaysThreshold.coerceIn(1, 365))
+        put("missed_threshold", 5) // No longer used; the column stays so old databases need no change.
         put("active", if (isActive) 1 else 0)
         put("reminder_enabled", if (reminderEnabled) 1 else 0)
         put("reminder_hour", reminderHour.coerceIn(0, 23))
@@ -563,7 +561,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     override suspend fun createFixedTask(
         title: String,
         order: Int,
-        missedDaysThreshold: Int,
         reminderEnabled: Boolean,
         reminderHour: Int,
         reminderMinute: Int,
@@ -574,7 +571,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             id = newId("ft"),
             title = title.trim().take(200),
             order = order,
-            missedDaysThreshold = missedDaysThreshold,
             isActive = true,
             reminderEnabled = reminderEnabled,
             reminderHour = reminderHour,
@@ -1013,8 +1009,16 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     private companion object {
         const val KEY_SETTINGS = "settings"
 
-        fun <T> SQLiteDatabase.queryAll(table: String, read: (Cursor) -> T): List<T> =
-            rawQuery("SELECT * FROM $table", null).use { cursor ->
+        // Columns are named, in the order the readers above use, so a new column can go anywhere.
+        const val TASK_COLUMNS = "id, day_id, title, priority, done, moved_from, created_at, updated_at, " +
+            "remind_minute, ord, goal_id, milestone_id, pomo_planned, pomo_done"
+        const val FIXED_TASK_COLUMNS = "id, title, ord, missed_threshold, active, reminder_enabled, " +
+            "reminder_hour, reminder_minute, start_date, created_at, week_days"
+        const val GOAL_COLUMNS = "id, title, description, timeframe, period_label, completed, progress, " +
+            "milestones, created_at, focus_week"
+
+        fun <T> SQLiteDatabase.queryAll(table: String, columns: String, read: (Cursor) -> T): List<T> =
+            rawQuery("SELECT $columns FROM $table", null).use { cursor ->
                 val out = ArrayList<T>(cursor.count)
                 while (cursor.moveToNext()) out += read(cursor)
                 out

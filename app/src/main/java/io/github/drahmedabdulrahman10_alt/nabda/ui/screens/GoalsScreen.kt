@@ -689,7 +689,7 @@ private fun AddOrEditGoalDialog(
 ) {
     val calendar = remember { java.util.Calendar.getInstance() }
     val thisMonthLabel = remember {
-        "${ARABIC_MONTHS[calendar.get(java.util.Calendar.MONTH)]} ${calendar.get(java.util.Calendar.YEAR)}"
+        "${ArabicCalendarUtils.getGregorianMonthNames()[calendar.get(java.util.Calendar.MONTH)]} ${calendar.get(java.util.Calendar.YEAR)}"
     }
     val thisYearLabel = remember { "سنة ${calendar.get(java.util.Calendar.YEAR)}" }
     fun autoLabel(tf: GoalTimeframe): String = when (tf) {
@@ -916,8 +916,3 @@ private fun AddOrEditGoalDialog(
         }
     )
 }
-
-private val ARABIC_MONTHS = listOf(
-    "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
-    "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"
-)

@@ -47,16 +47,13 @@ data class FixedTask(
     val id: String = "",
     val title: String = "",
     val order: Int = 0,
-    val missedDaysThreshold: Int = 5,
     val isActive: Boolean = true,
     val reminderEnabled: Boolean = false,
     val reminderHour: Int = 8,
     val reminderMinute: Int = 0,
     val startDate: Timestamp? = null,
-    val endDate: Timestamp? = null,
     val userId: String = "",
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null,
     /** Days of the week the task repeats on: bit 0 = Saturday … bit 6 = Friday. */
     val weekDays: Int = EVERY_DAY
 ) {
@@ -82,8 +79,6 @@ data class FixedTaskCompletion(
     val dayId: String = "",
     val completedAt: Timestamp? = null,
     val userId: String = "",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
 )
 
 data class Contact(
@@ -95,7 +90,6 @@ data class Contact(
     val lastSuggested: Timestamp? = null,
     val userId: String = "",
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
 )
 
 data class PinnedContactCompletion(
@@ -104,8 +98,6 @@ data class PinnedContactCompletion(
     val dayId: String = "",
     val completedAt: Timestamp? = null,
     val userId: String = "",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
 )
 
 data class Quote(
@@ -114,7 +106,6 @@ data class Quote(
     val author: String? = null,
     val userId: String = "",
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
 )
 
 data class UserSettings(
@@ -155,8 +146,6 @@ data class UserSettings(
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",
     val aiModelName: String = "gemini-2.5-flash",
-    val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null
 ) {
     fun normalizedProvider(): String {
         return if (aiProvider.equals("OPENROUTER", ignoreCase = true)) "OPENROUTER" else "GEMINI"
@@ -191,7 +180,6 @@ data class Goal(
     val progress: Int = 0,
     val milestones: List<GoalMilestone> = emptyList(),
     val createdAt: Timestamp? = null,
-    val updatedAt: Timestamp? = null,
     val userId: String = "",
     /** Week id (see ArabicCalendarUtils.buildWeekId) this goal is the focus of, if any. */
     val focusWeekId: String? = null
