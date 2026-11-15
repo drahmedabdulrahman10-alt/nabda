@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel
 
+import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -76,21 +77,21 @@ class SettingsViewModel(
         when (type) {
             "quote" -> NabdaNotificationEngine.postNotification(
                 context = context,
-                channelId = NabdaNotificationEngine.CHANNEL_QUOTES,
+                kind = NabdaChannels.Kind.QUOTES,
                 notificationId = NabdaNotificationEngine.REQUEST_QUOTE,
                 title = "نَبضة الصباح",
                 body = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾ — يوم مبارك مليء بالسكينة والإنجاز."
             )
             "contact" -> NabdaNotificationEngine.postNotification(
                 context = context,
-                channelId = NabdaNotificationEngine.CHANNEL_CONTACTS,
+                kind = NabdaChannels.Kind.CONTACTS,
                 notificationId = NabdaNotificationEngine.REQUEST_CONTACT,
                 title = "تذكير صلة الرحم",
                 body = "«مَنْ أَحَبَّ أَنْ يُبْسَطَ لَهُ فِي رِزْقِهِ فَلْيَصِلْ رَحِمَهُ» — بادر بالاتصال بأحد أقاربك اليوم."
             )
             "habit" -> NabdaNotificationEngine.postNotification(
                 context = context,
-                channelId = NabdaNotificationEngine.CHANNEL_HABITS,
+                kind = NabdaChannels.Kind.HABITS,
                 notificationId = NabdaNotificationEngine.REQUEST_HABIT_CHECK,
                 title = "تنبيه المهام اليومية",
                 body = "أحب الأعمال إلى الله أدومها وإن قل — لا تنسَ مهامك اليومية."

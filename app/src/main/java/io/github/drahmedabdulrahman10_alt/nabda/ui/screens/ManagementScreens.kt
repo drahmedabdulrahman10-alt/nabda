@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
@@ -1463,7 +1464,9 @@ private fun LoudSwitch(
 private fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings) -> Unit) {
     val context = LocalContext.current
     val systemMode = draft.soundMode == "SYSTEM"
-    var picking by remember { mutableStateOf<NabdaChannels.Kind?>(null) }
+    // Saveable: the picker is another activity, and ours may be recreated while it is open.
+    var picking by rememberSaveable { mutableStateOf<NabdaChannels.Kind?>(null) }
+    val notifier = LocalNotifier.current
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         val kind = picking ?: return@rememberLauncherForActivityResult
         picking = null
@@ -1471,6 +1474,12 @@ private fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings)
         @Suppress("DEPRECATION")
         val uri = result.data?.getParcelableExtra<android.net.Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
             ?: return@rememberLauncherForActivityResult
+        // A sound the app cannot read would be refused when a notification plays it.
+        val readable = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false }.getOrDefault(false)
+        if (!readable) {
+            notifier.show("لا يمكن استخدام هذه النغمة، اختر نغمة أخرى")
+            return@rememberLauncherForActivityResult
+        }
         onChange(draft.copy(customSounds = draft.customSounds + (kind.name to uri.toString())))
     }
 

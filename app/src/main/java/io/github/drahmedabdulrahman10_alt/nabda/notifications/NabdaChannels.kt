@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ContentResolver
@@ -9,7 +10,15 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import io.github.drahmedabdulrahman10_alt.nabda.R
+import androidx.core.app.NotificationManagerCompat
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
+import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
+import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * Notification channels, one pair per kind of notification so each has its own sound: a normal
@@ -117,5 +126,48 @@ object NabdaChannels {
             .filter { id -> id in OLD_IDS || (Kind.entries.any { id.startsWith(it.baseId + "_") } && id !in wantedIds) }
             .forEach { manager.deleteNotificationChannel(it) }
         manager.createNotificationChannels(wanted)
+        created.set(true)
+    }
+
+    private val created = AtomicBoolean(false)
+
+    /** Creates the channels once per process; later sound changes go through [syncFromSettings]. */
+    fun ensureCreatedOnce(context: Context) {
+        if (!created.get()) ensureCreated(context)
+    }
+
+    /**
+     * Posts the notification [build] makes for [kind]'s channel. If the system refuses the sound the
+     * user picked (a file the app may not read), that pick is dropped for Nabda's tone and it posts again.
+     */
+    fun notify(context: Context, id: Int, kind: Kind, build: (channelId: String) -> Notification) {
+        ensureCreatedOnce(context)
+        val manager = NotificationManagerCompat.from(context)
+        try {
+            manager.notify(id, build(resolve(context, kind)))
+            return
+        } catch (e: SecurityException) {
+            if (!dropCustomSound(context, kind)) return
+        }
+        try {
+            manager.notify(id, build(resolve(context, kind)))
+        } catch (ignored: SecurityException) {
+        }
+    }
+
+    /** Forgets the sound picked for [kind]; false if there was none. */
+    private fun dropCustomSound(context: Context, kind: Kind): Boolean {
+        val owner = kind.soundOwner
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString("sound_${owner.name}", null).isNullOrBlank()) return false
+        prefs.edit().remove("sound_${owner.name}").commit()
+        ensureCreated(context)
+        // Forget it in the settings too, or the next settings sync would bring it back.
+        CoroutineScope(Dispatchers.IO).launch {
+            val repository = RepositoryModule.provideNabdaRepository(context)
+            val s = repository.observeUserSettings(LOCAL_USER_ID).first() ?: return@launch
+            repository.saveUserSettings(s.copy(customSounds = s.customSounds - owner.name))
+        }
+        return true
     }
 }

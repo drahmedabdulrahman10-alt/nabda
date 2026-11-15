@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import io.github.drahmedabdulrahman10_alt.nabda.MainActivity
 import io.github.drahmedabdulrahman10_alt.nabda.R
@@ -24,6 +23,8 @@ import java.util.Calendar
 import java.util.Date
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Local reminders. Each reminder is a one-shot alarm; when it fires, the receiver builds the
@@ -31,12 +32,6 @@ import kotlinx.coroutines.flow.first
  * also set again at app start, after a reboot and whenever the settings or daily tasks change.
  */
 object NabdaNotificationEngine {
-
-    const val CHANNEL_QUOTES = "quotes"
-    const val CHANNEL_CONTACTS = "contacts"
-    const val CHANNEL_HABITS = "habits"
-    const val CHANNEL_FIXED_TASK_REMINDERS = "fixed_task_reminders"
-    const val CHANNEL_TASK_REMINDERS = "task_reminders"
 
     private const val PREFIX = "io.github.drahmedabdulrahman10_alt.nabda"
     const val ACTION_DAILY_QUOTE = "$PREFIX.ACTION_DAILY_QUOTE"
@@ -66,8 +61,6 @@ object NabdaNotificationEngine {
     private const val KEY_FIXED_CODES = "fixed_codes"
     private const val KEY_TASK_CODES = "task_codes"
 
-    fun ensureChannelsCreated(context: Context) = NabdaChannels.ensureCreated(context)
-
     fun hasNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
@@ -75,12 +68,11 @@ object NabdaNotificationEngine {
 
     fun postNotification(
         context: Context,
-        channelId: String,
+        kind: NabdaChannels.Kind,
         notificationId: Int,
         title: String,
         body: String
     ) {
-        ensureChannelsCreated(context)
         if (!hasNotificationPermission(context)) return
 
         val openApp = PendingIntent.getActivity(
@@ -91,17 +83,15 @@ object NabdaNotificationEngine {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, NabdaChannels.resolve(context, channelId))
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setContentIntent(openApp)
-            .setAutoCancel(true)
-            .build()
-        try {
-            NotificationManagerCompat.from(context).notify(notificationId, notification)
-        } catch (ignored: SecurityException) {
+        NabdaChannels.notify(context, notificationId, kind) { channelId ->
+            NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+                .setContentIntent(openApp)
+                .setAutoCancel(true)
+                .build()
         }
     }
 
@@ -121,7 +111,7 @@ object NabdaNotificationEngine {
                     ?: NabdaDefaults.defaultQuotes.random()
                 postNotification(
                     context,
-                    CHANNEL_QUOTES,
+                    NabdaChannels.Kind.QUOTES,
                     REQUEST_QUOTE,
                     "حكمة اليوم",
                     if (author.isNullOrBlank()) text else "$text — $author"
@@ -134,7 +124,7 @@ object NabdaNotificationEngine {
                     ?: return
                 postNotification(
                     context,
-                    CHANNEL_CONTACTS,
+                    NabdaChannels.Kind.CONTACTS,
                     REQUEST_CONTACT,
                     "صلة الرحم",
                     "اليوم فرصة طيبة للاتصال بـ «${next.name}» والاطمئنان عليه."
@@ -163,7 +153,7 @@ object NabdaNotificationEngine {
                 }
                 postNotification(
                     context,
-                    CHANNEL_HABITS,
+                    NabdaChannels.Kind.HABITS,
                     REQUEST_HABIT_CHECK,
                     title,
                     if (lapsed.size == 1) {
@@ -180,7 +170,7 @@ object NabdaNotificationEngine {
                     ?: return
                 postNotification(
                     context,
-                    CHANNEL_TASK_REMINDERS,
+                    NabdaChannels.Kind.TASKS,
                     taskRequestCode(task.id),
                     task.title,
                     "حان وقت «${task.title}»."
@@ -196,7 +186,7 @@ object NabdaNotificationEngine {
                 if (alreadyDone) return
                 postNotification(
                     context,
-                    CHANNEL_FIXED_TASK_REMINDERS,
+                    NabdaChannels.Kind.FIXED_TASKS,
                     requestCodeFor(task),
                     task.title,
                     "حان وقت «${task.title}»."
@@ -205,13 +195,13 @@ object NabdaNotificationEngine {
         }
     }
 
+    private val rescheduleLock = Mutex()
+
     /** Sets (or cancels) every reminder alarm to match the current settings and daily tasks. */
-    suspend fun rescheduleAll(context: Context) {
-        ensureChannelsCreated(context)
+    suspend fun rescheduleAll(context: Context) = rescheduleLock.withLock {
         val repository = RepositoryModule.provideNabdaRepository(context)
         val settings = repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()
         val fixedTasks = repository.observeFixedTasks(LOCAL_USER_ID).first()
-        NabdaChannels.syncFromSettings(context, settings)
 
         scheduleSlot(
             context = context,
@@ -321,7 +311,7 @@ object NabdaNotificationEngine {
         )
 
     /** Exact when the system allows it, otherwise inexact (which Android may delay by up to an hour). */
-    private fun setAlarm(context: Context, triggerAt: Long, pendingIntent: PendingIntent) {
+    fun setAlarm(context: Context, triggerAt: Long, pendingIntent: PendingIntent) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
         try {
@@ -398,20 +388,6 @@ object NabdaNotificationEngine {
             cal.timeInMillis
         }
 
-        // Exact when the system allows it (USE_EXACT_ALARM on 13+, SCHEDULE_EXACT_ALARM on 12),
-        // otherwise inexact, which Android may delay by up to an hour.
-        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
-        try {
-            if (canExact) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-            } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-            }
-        } catch (ignored: SecurityException) {
-            try {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-            } catch (alsoIgnored: SecurityException) {
-            }
-        }
+        setAlarm(context, triggerAt, pendingIntent)
     }
 }

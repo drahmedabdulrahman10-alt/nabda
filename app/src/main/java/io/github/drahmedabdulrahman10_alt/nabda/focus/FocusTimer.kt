@@ -249,11 +249,7 @@ object FocusTimer {
         val pending = alarmIntent(context)
         alarms.cancel(pending)
         if (s == null || s.endsAt == 0L) return
-        try {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, s.endsAt, pending)
-        } catch (e: SecurityException) {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, s.endsAt, pending)
-        }
+        NabdaNotificationEngine.setAlarm(context, s.endsAt, pending)
     }
 
     private fun ensureChannels(context: Context) {
@@ -318,20 +314,16 @@ object FocusTimer {
 
     private fun alert(context: Context, kind: NabdaChannels.Kind, title: String, text: String) {
         if (!NabdaNotificationEngine.hasNotificationPermission(context)) return
-        ensureChannels(context)
-        NabdaChannels.ensureCreated(context)
-        val notification = NotificationCompat.Builder(context, NabdaChannels.resolve(context, kind))
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
-            .setAutoCancel(true)
-            .setContentIntent(openApp(context))
-            .build()
-        try {
-            NotificationManagerCompat.from(context).notify(NOTIFICATION_ALERT, notification)
-        } catch (ignored: SecurityException) {
+        NabdaChannels.notify(context, NOTIFICATION_ALERT, kind) { channelId ->
+            NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(title)
+                .setContentText(text)
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setAutoCancel(true)
+                .setContentIntent(openApp(context))
+                .build()
         }
     }
 }
