@@ -37,7 +37,8 @@ class AiTaskAssistantService {
 
         private val SEPARATORS = Regex("[\\n•·؛;،,]+")
         private val LEADING_MARK = Regex("^\\s*([-*–]|\\d+[.)-]|[٠-٩]+[.)-])\\s*")
-        private val HIGH_WORDS = listOf("ضروري", "عاجل", "مهم", "مهمة جدا", "مستعجل")
+        private val WORD_BREAK = Regex("[\\s.!?؟:()\"«»]+")
+        private val HIGH_WORDS =listOf("ضروري", "عاجل", "مهم", "مهمة جدا", "مستعجل")
         private val LOW_WORDS = listOf("لاحقا", "لاحقًا", "بعدين", "وقت الفراغ", "مش مستعجل", "غير مستعجل")
 
         /**
@@ -50,9 +51,11 @@ class AiTaskAssistantService {
                 .map { it.replace(LEADING_MARK, "").trim() }
                 .filter { it.length >= 2 }
                 .map { title ->
+                    // Whole words only, so «مهمة» (a task) is not read as «مهم» (important).
+                    val padded = " " + title.replace(WORD_BREAK, " ") + " "
                     val priority = when {
-                        LOW_WORDS.any { it in title } -> TaskPriority.LOW
-                        HIGH_WORDS.any { it in title } -> TaskPriority.HIGH
+                        LOW_WORDS.any { " $it " in padded } -> TaskPriority.LOW
+                        HIGH_WORDS.any { " $it " in padded } -> TaskPriority.HIGH
                         else -> TaskPriority.MEDIUM
                     }
                     ParsedTaskDto(title.take(300), priority)
@@ -112,17 +115,22 @@ class AiTaskAssistantService {
      * Sends a lightweight test ping to verify the selected AI provider, API key, and model name.
      */
     suspend fun testConnection(settings: UserSettings): Result<String> = withContext(Dispatchers.IO) {
+        val isOpenRouter = settings.normalizedProvider() == PROVIDER_OPENROUTER
+        val apiKey = if (isOpenRouter) settings.openRouterApiKey else settings.geminiApiKey
+        // Without a key the text is split on the phone, which would "succeed" without any test.
+        if (apiKey.isBlank()) {
+            return@withContext Result.failure(IllegalStateException("أدخل مفتاح الخدمة أولًا ثم اختبر الاتصال."))
+        }
         val testSample = "مراجعة ورد القرآن الكريم صباحاً ضروري"
         val res = parseNaturalLanguageTasks(testSample, settings)
         res.fold(
             onSuccess = { tasks ->
-                val providerLabel = if (settings.normalizedProvider() == PROVIDER_OPENROUTER) {
-                    "OpenRouter"
-                } else {
-                    "Gemini"
+                val providerLabel = if (isOpenRouter) "OpenRouter" else "Gemini"
+                val model = settings.aiModelName.trim().ifBlank {
+                    if (isOpenRouter) DEFAULT_OPENROUTER_MODEL else DEFAULT_GEMINI_MODEL
                 }
                 Result.success(
-                    "تم الاتصال بنجاح عبر $providerLabel (${settings.aiModelName.ifBlank { DEFAULT_GEMINI_MODEL }}) • استجابة تجريبية: ${tasks.firstOrNull()?.title ?: "جاهز"}"
+                    "تم الاتصال بنجاح عبر $providerLabel ($model) • استجابة تجريبية: ${tasks.firstOrNull()?.title ?: "جاهز"}"
                 )
             },
             onFailure = { err ->

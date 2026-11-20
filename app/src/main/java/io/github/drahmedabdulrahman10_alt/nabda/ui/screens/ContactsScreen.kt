@@ -224,6 +224,7 @@ fun ContactsScreen(
         val target = editingContact
         var name by remember(target) { mutableStateOf(target?.name.orEmpty()) }
         var phone by remember(target) { mutableStateOf(target?.phone.orEmpty()) }
+        var pickedName by remember(target) { mutableStateOf<String?>(null) }
         var isPinned by remember(target) { mutableStateOf(target?.isPinned ?: false) }
         var isPaused by remember(target) { mutableStateOf(target?.isActive == false) }
 
@@ -249,7 +250,10 @@ fun ContactsScreen(
                                 null, null, null
                             )?.use { c ->
                                 if (c.moveToFirst()) {
-                                    if (name.isBlank()) name = c.getString(0).orEmpty()
+                                    // A name typed by hand stays; one filled by an earlier pick follows the new pick.
+                                    val picked = c.getString(0).orEmpty()
+                                    if (name.isBlank() || name == pickedName) name = picked
+                                    pickedName = picked
                                     phone = c.getString(1).orEmpty().filter { it.isDigit() || it == '+' }
                                 }
                             }

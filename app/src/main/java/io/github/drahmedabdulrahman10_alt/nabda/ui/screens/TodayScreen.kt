@@ -37,6 +37,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -197,11 +198,11 @@ fun TodayScreen(
             ?.mapNotNull { tasksById[it] }
             ?: data.tasks
         // Optional (settings): done tasks fold under one line when there are more than two.
-        // Done tasks sort last, so hiding them never moves the open ones being dragged.
-        var showDone by rememberSaveable { mutableStateOf(false) }
-        val doneCount = shownTasks.count { it.isCompleted }
-        val foldDone = data.foldDoneTasks && doneCount > 2 && draggedTaskId == null
-        val listedTasks = if (foldDone && !showDone) shownTasks.filterNot { it.isCompleted } else shownTasks
+        // Done tasks sort last and are only dragged among themselves, so the line sits above them.
+        var showDone by rememberSaveable(data.selectedDayId) { mutableStateOf(false) }
+        val openTasks = shownTasks.filterNot { it.isCompleted }
+        val doneTasks = shownTasks.filter { it.isCompleted }
+        val foldDone = data.foldDoneTasks && doneTasks.size > 2
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
@@ -260,7 +261,7 @@ fun TodayScreen(
                     )
                 }
             } else {
-                items(listedTasks, key = { it.id }) { task ->
+                val taskItem: @Composable LazyItemScope.(DailyTask) -> Unit = { task ->
                     val isDragged = task.id == draggedTaskId
                     val currentIds by rememberUpdatedState(shownTasks.map { it.id })
                     // pointerInput keeps its first lambdas; these give it today's values.
@@ -335,6 +336,7 @@ fun TodayScreen(
                         }
                     )
                 }
+                items(openTasks, key = { it.id }) { taskItem(it) }
                 if (foldDone) {
                     item(key = "done_fold") {
                         Row(
@@ -349,7 +351,7 @@ fun TodayScreen(
                             Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = "المنجزة ($doneCount)",
+                                text = "المنجزة (${doneTasks.size})",
                                 style = MaterialTheme.typography.bodyMedium,
                                 modifier = Modifier.weight(1f)
                             )
@@ -361,6 +363,7 @@ fun TodayScreen(
                         }
                     }
                 }
+                if (!foldDone || showDone) items(doneTasks, key = { it.id }) { taskItem(it) }
             }
 
             item(key = "daily_title") {

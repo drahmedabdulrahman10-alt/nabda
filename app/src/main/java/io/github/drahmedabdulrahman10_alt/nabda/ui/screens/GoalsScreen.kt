@@ -599,8 +599,9 @@ internal fun SendStepToDaySheet(
     onPick: (Date) -> Unit
 ) {
     val context = LocalContext.current
+    val today = remember { ArabicCalendarUtils.startOfDay(Date()) }
+    // A week ahead starts on its own first day, which is then not labelled "today".
     val days = remember(startFrom) {
-        val today = ArabicCalendarUtils.startOfDay(Date())
         val cal = java.util.Calendar.getInstance().apply { time = maxOf(today, ArabicCalendarUtils.startOfDay(startFrom)) }
         List(7) {
             val d = ArabicCalendarUtils.startOfDay(cal.time)
@@ -627,7 +628,7 @@ internal fun SendStepToDaySheet(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                days.forEachIndexed { index, day ->
+                days.forEach { day ->
                     val cal = java.util.Calendar.getInstance().apply { time = day }
                     OutlinedCard(
                         onClick = { onPick(day) },
@@ -640,7 +641,7 @@ internal fun SendStepToDaySheet(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = if (index == 0) "اليوم" else ArabicCalendarUtils.getArabicDayLetter(day),
+                                text = if (day == today) "اليوم" else ArabicCalendarUtils.getArabicDayLetter(day),
                                 style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1
                             )

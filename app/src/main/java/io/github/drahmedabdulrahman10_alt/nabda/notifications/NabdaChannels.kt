@@ -11,7 +11,6 @@ import android.provider.Settings
 import io.github.drahmedabdulrahman10_alt.nabda.R
 import androidx.core.app.NotificationManagerCompat
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
-import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CoroutineScope

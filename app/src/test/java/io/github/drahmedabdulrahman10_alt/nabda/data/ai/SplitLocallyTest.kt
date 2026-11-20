@@ -21,6 +21,12 @@ class SplitLocallyTest {
     }
 
     @Test
+    fun theWordTask_isNotReadAsImportant() {
+        val tasks = split("إنجاز مهمة التقرير\nمراجعة العقد مهم")
+        assertEquals(listOf(TaskPriority.MEDIUM, TaskPriority.HIGH), tasks.map { it.priority })
+    }
+
+    @Test
     fun emptyPieces_areDropped() {
         assertEquals(0, split(" \n,،  - ").size)
     }

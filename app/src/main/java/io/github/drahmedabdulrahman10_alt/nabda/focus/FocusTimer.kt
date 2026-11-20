@@ -14,7 +14,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.drahmedabdulrahman10_alt.nabda.MainActivity
 import io.github.drahmedabdulrahman10_alt.nabda.R
-import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels

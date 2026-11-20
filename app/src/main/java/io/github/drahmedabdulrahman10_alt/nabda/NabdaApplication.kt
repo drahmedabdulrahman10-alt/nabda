@@ -2,7 +2,6 @@ package io.github.drahmedabdulrahman10_alt.nabda
 
 import android.app.Application
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
-import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine

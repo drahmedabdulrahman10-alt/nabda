@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import android.app.DatePickerDialog
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,10 +23,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,6 +38,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.Notifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
@@ -51,8 +57,14 @@ internal fun OverdueSheet(
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
-    val notifier = LocalNotifier.current
-    val actions = rememberTaskActions(viewModel)
+    val appNotifier = LocalNotifier.current
+    // The sheet covers the app's own messages, so "تراجع" shows inside it while it stays open.
+    // The last task closes the sheet, so its message goes to the screen behind instead.
+    val sheetHost = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val sheetNotifier = remember(sheetHost, scope) { Notifier(sheetHost, scope) }
+    val notifier = if (tasks.size > 1) sheetNotifier else appNotifier
+    val actions = remember(viewModel, notifier) { TaskActions(viewModel, notifier, context.applicationContext) }
     // Nothing left to decide: close by itself.
     LaunchedEffect(tasks.isEmpty()) { if (tasks.isEmpty()) onDismiss() }
 
@@ -60,6 +72,7 @@ internal fun OverdueSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ) {
+      Box {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -86,7 +99,8 @@ internal fun OverdueSheet(
                         }
                         IconButton(onClick = {
                             viewModel.toggleTask(task)
-                            notifier.show("تم إنجاز «${task.title}»") { viewModel.restoreTask(task) }
+                            // Un-ticking (not restoring) also un-ticks a linked goal step.
+                            notifier.show("تم إنجاز «${task.title}»") { viewModel.toggleTask(task.copy(isCompleted = true)) }
                         }) { Icon(Icons.Default.Check, contentDescription = "تم") }
                         TextButton(
                             onClick = {
@@ -120,11 +134,13 @@ internal fun OverdueSheet(
                 onClick = {
                     val moved = tasks
                     viewModel.moveTasksToToday(moved)
-                    notifier.show("تم ترحيل ${tasksLabel(moved.size)} إلى اليوم") { viewModel.restoreTasks(moved) }
+                    appNotifier.show("تم ترحيل ${tasksLabel(moved.size)} إلى اليوم") { viewModel.restoreTasks(moved) }
                     onDismiss()
                 },
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp)
             ) { Text("رحّل الكل لليوم") }
         }
+        SnackbarHost(sheetHost, modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+      }
     }
 }

@@ -155,9 +155,12 @@ fun InteractiveCalendarView(
         }
     }
 
-    // Keep dateByKey synchronized with visible grid cells
-    gridCells.forEach { cell ->
-        dateByKey[cell.dateKey] = cell.date
+    // Only the days on screen may receive a dragged task: the cells of a week or month shown
+    // before sit at the same place on screen, so their bounds must go when the grid changes.
+    remember(gridCells) {
+        dateByKey.clear()
+        gridCells.forEach { cell -> dateByKey[cell.dateKey] = cell.date }
+        dayCellBounds.keys.retainAll(dateByKey.keys)
     }
 
     Box(
