@@ -129,6 +129,11 @@ object NabdaNotificationEngine {
                     "صلة الرحم",
                     "اليوم فرصة طيبة للاتصال بـ «${next.name}» والاطمئنان عليه."
                 )
+                // With rotation on, the next reminder moves on even if this one wasn't marked.
+                val settings = repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()
+                if (settings.rotateContactsDaily && hasNotificationPermission(context)) {
+                    repository.markContactSuggestedOrContacted(next.id)
+                }
             }
             ACTION_HABIT_CHECK -> {
                 val limit = (repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()).habitMissedDays

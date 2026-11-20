@@ -21,6 +21,7 @@ class SettingsJsonTest {
             quoteRandomEndHour = 10,
             contactNotificationsEnabled = false,
             useRandomTimeForContacts = true,
+            rotateContactsDaily = true,
             contactNotificationHour = 21,
             contactNotificationMinute = 15,
             contactRandomStartHour = 18,

@@ -619,6 +619,26 @@ fun SettingsScreen(
                                     }
                                 }
 
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("قريب مختلف كل يوم")
+                                        Text(
+                                            text = if (draft.rotateContactsDaily) "التذكير ينتقل للقريب التالي حتى لو لم تُعلّم السابق"
+                                            else "نفس القريب حتى تُعلّم أنك تواصلت معه",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Switch(
+                                        checked = draft.rotateContactsDaily,
+                                        onCheckedChange = { draft = draft.copy(rotateContactsDaily = it) }
+                                    )
+                                }
+
                                 LoudSwitch(draft.loudContacts) { draft = draft.copy(loudContacts = it) }
                                 FilledTonalButton(
                                     onClick = { viewModel.sendTestNotification(context, "contact") },

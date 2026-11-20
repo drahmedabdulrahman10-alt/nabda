@@ -123,6 +123,9 @@ data class UserSettings(
     val quoteRandomEndHour: Int = 9,
     val contactNotificationsEnabled: Boolean = true,
     val useRandomTimeForContacts: Boolean = false,
+    /** Off: the evening reminder names the same relative until they are marked as contacted.
+     *  On: each reminder moves on to the next relative. */
+    val rotateContactsDaily: Boolean = false,
     val contactNotificationHour: Int = 19,
     val contactNotificationMinute: Int = 0,
     val contactRandomStartHour: Int = 19,

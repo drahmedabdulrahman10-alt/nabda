@@ -137,6 +137,7 @@ object SettingsJson {
         put("quoteRandomEndHour", s.quoteRandomEndHour.coerceIn(0, 23))
         put("contactNotificationsEnabled", s.contactNotificationsEnabled)
         put("useRandomTimeForContacts", s.useRandomTimeForContacts)
+        put("rotateContactsDaily", s.rotateContactsDaily)
         put("contactNotificationHour", s.contactNotificationHour.coerceIn(0, 23))
         put("contactNotificationMinute", s.contactNotificationMinute.coerceIn(0, 59))
         put("contactRandomStartHour", s.contactRandomStartHour.coerceIn(0, 23))
@@ -195,6 +196,7 @@ object SettingsJson {
             quoteRandomEndHour = o.optInt("quoteRandomEndHour", d.quoteRandomEndHour),
             contactNotificationsEnabled = o.optBoolean("contactNotificationsEnabled", d.contactNotificationsEnabled),
             useRandomTimeForContacts = o.optBoolean("useRandomTimeForContacts", d.useRandomTimeForContacts),
+            rotateContactsDaily = o.optBoolean("rotateContactsDaily", d.rotateContactsDaily),
             contactNotificationHour = o.optInt("contactNotificationHour", d.contactNotificationHour),
             contactNotificationMinute = o.optInt("contactNotificationMinute", d.contactNotificationMinute),
             contactRandomStartHour = o.optInt("contactRandomStartHour", d.contactRandomStartHour),
