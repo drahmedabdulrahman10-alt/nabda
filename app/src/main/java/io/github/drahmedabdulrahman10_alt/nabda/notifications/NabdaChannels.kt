@@ -71,11 +71,8 @@ object NabdaChannels {
     fun channelId(context: Context, kind: Kind, loud: Boolean) =
         kind.baseId + (if (loud) "_loud" else "_v2") + soundKey(context, kind)
 
-    /** The channel to post on for a kind (or one of the old base ids), following the user's choices. */
+    /** The channel to post on for a kind, following the user's choices. */
     fun resolve(context: Context, kind: Kind): String = channelId(context, kind, isLoud(context, kind))
-
-    fun resolve(context: Context, baseId: String): String =
-        Kind.entries.firstOrNull { it.baseId == baseId }?.let { resolve(context, it) } ?: baseId
 
     fun isLoud(context: Context, kind: Kind): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, kind.high)

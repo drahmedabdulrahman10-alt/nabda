@@ -59,7 +59,6 @@ import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyScreenData
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
-import androidx.compose.foundation.border
 
 /**
  * 4. Fixed Tasks Management (`FixedTasksScreen`)

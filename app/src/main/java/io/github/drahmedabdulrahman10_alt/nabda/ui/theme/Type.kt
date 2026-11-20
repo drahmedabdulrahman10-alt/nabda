@@ -21,17 +21,11 @@ val AmiriFontFamily = FontFamily(
 )
 
 val Typography = Typography(
-    displayLarge = TextStyle(
-        fontFamily = AmiriFontFamily,
+    displaySmall = TextStyle(
+        fontFamily = CairoFontFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 36.sp,
-        lineHeight = 46.sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = AmiriFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = 28.sp,
-        lineHeight = 38.sp
+        lineHeight = 44.sp
     ),
     headlineLarge = TextStyle(
         fontFamily = CairoFontFamily,

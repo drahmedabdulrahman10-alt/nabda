@@ -57,7 +57,7 @@ interface NabdaRepository {
     suspend fun importScheduleFromJson(scheduledDays: List<ScheduledDayDto>): Result<ScheduleImportSummary>
     suspend fun ensureDateInitialized(targetDate: Date): Result<String>
 
-    suspend fun createTask(dayId: String, title: String, priority: TaskPriority, movedFromDayId: String? = null): Result<String>
+    suspend fun createTask(dayId: String, title: String, priority: TaskPriority): Result<String>
     suspend fun restoreTask(task: DailyTask): Result<Unit>
     suspend fun toggleTaskCompleted(taskId: String, isCompleted: Boolean): Result<Unit>
     suspend fun updateTaskDetails(
@@ -339,11 +339,9 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         }
         val now = System.currentTimeMillis()
         val created = ArrayList<DailyTask>()
-        val weekIds = HashSet<Long>()
         val dayIds = LinkedHashSet<String>()
         for (scheduledDay in scheduledDays) {
             val date = ArabicCalendarUtils.startOfDay(scheduledDay.date)
-            weekIds += ArabicCalendarUtils.getSaturdayOfWeek(date).time
             val dayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, date)
             dayIds += dayId
             for (dto in scheduledDay.tasks) {
@@ -369,7 +367,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         }.map {
             tasks.update { it.orEmpty() + created }
             ScheduleImportSummary(
-                weeksProcessed = weekIds.size,
                 daysProcessed = dayIds.size,
                 tasksCreated = created.size,
                 firstImportedDayId = dayIds.firstOrNull()
@@ -399,8 +396,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     override suspend fun createTask(
         dayId: String,
         title: String,
-        priority: TaskPriority,
-        movedFromDayId: String?
+        priority: TaskPriority
     ): Result<String> {
         val now = Timestamp.now()
         val task = DailyTask(
@@ -408,7 +404,6 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             dayId = dayId,
             title = title.trim().take(300),
             priority = priority.name,
-            movedFromDayId = movedFromDayId,
             userId = LOCAL_USER_ID,
             createdAt = now,
             updatedAt = now

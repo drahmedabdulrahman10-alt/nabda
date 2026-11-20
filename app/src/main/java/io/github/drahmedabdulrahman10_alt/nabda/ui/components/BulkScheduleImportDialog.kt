@@ -138,7 +138,7 @@ fun BulkScheduleImportDialog(
                             },
                             label = { Text("ما خطتك أو موادك؟ (اختياري)") },
                             placeholder = {
-                                Text("مثال: مذاكرة ٣ محاضرات باطنة وجراحة هذا الأسبوع مع مراجعة يوم الخميس...")
+                                Text("مثال: قراءة كتاب على ٣ أيام هذا الأسبوع مع مراجعة يوم الخميس...")
                             },
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -388,7 +388,7 @@ fun BulkScheduleImportDialog(
                     modifier = Modifier.size(18.dp)
                 )
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("استيراد وتوزيع المهام ")
+                Text("استيراد وتوزيع المهام")
             }
         },
         dismissButton = {

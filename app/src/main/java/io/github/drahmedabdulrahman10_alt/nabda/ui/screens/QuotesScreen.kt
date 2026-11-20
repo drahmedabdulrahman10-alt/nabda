@@ -47,7 +47,6 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AmiriFontFamily
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyScreenData
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
-import androidx.compose.foundation.border
 
 /**
  * 6. Quotes Library (`QuotesScreen`)

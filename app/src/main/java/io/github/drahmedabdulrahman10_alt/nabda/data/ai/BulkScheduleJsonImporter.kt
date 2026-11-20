@@ -13,7 +13,6 @@ data class ScheduledDayDto(
 )
 
 data class ScheduleImportSummary(
-    val weeksProcessed: Int,
     val daysProcessed: Int,
     val tasksCreated: Int,
     val firstImportedDayId: String?
@@ -33,7 +32,7 @@ object BulkScheduleJsonImporter {
      *     {
      *       "date": "2026-11-02",
      *       "tasks": [
-     *         { "title": "مذاكرة محاضرة الباطنة الأولى", "priority": "HIGH" }
+     *         { "title": "قراءة فصل من كتاب", "priority": "HIGH" }
      *       ]
      *     }
      *   ]
@@ -222,8 +221,8 @@ $customGoalSection
     {
       "date": "$nextDay1Iso",
       "tasks": [
-        { "title": "مذاكرة محاضرة الباطنة الأولى", "priority": "HIGH" },
-        { "title": "مراجعة السكشن", "priority": "MEDIUM" },
+        { "title": "قراءة فصل من كتاب", "priority": "HIGH" },
+        { "title": "إنجاز التقرير الأسبوعي", "priority": "MEDIUM" },
         { "title": "ترتيب المكتب", "priority": "LOW" }
       ]
     }
@@ -245,8 +244,8 @@ $customGoalSection
     {
       "date": "$day1",
       "tasks": [
-        { "title": "مذاكرة محاضرة الباطنة الأولى", "priority": "HIGH" },
-        { "title": "مراجعة السكشن", "priority": "MEDIUM" },
+        { "title": "قراءة فصل من كتاب", "priority": "HIGH" },
+        { "title": "إنجاز التقرير الأسبوعي", "priority": "MEDIUM" },
         { "title": "ترتيب المكتب", "priority": "LOW" }
       ]
     },

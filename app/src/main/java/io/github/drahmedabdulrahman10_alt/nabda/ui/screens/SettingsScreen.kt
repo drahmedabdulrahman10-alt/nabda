@@ -78,7 +78,6 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
