@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
+import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.NabdaDefaults
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
@@ -154,7 +155,11 @@ object SettingsJson {
         put("aiProvider", s.normalizedProvider())
         put("geminiApiKey", SecretBox.encrypt(s.geminiApiKey.trim().take(500)))
         put("openRouterApiKey", SecretBox.encrypt(s.openRouterApiKey.trim().take(500)))
-        put("aiModelName", s.aiModelName.trim().ifBlank { "gemini-2.5-flash" }.take(150))
+        // An empty model takes the provider's own default: OpenRouter needs the "google/" prefix.
+        put("aiModelName", s.aiModelName.trim().ifBlank {
+            if (s.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER) AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
+            else AiTaskAssistantService.DEFAULT_GEMINI_MODEL
+        }.take(150))
     }.toString()
 
     /** True when [raw] still holds an API key written before keys were encrypted. */

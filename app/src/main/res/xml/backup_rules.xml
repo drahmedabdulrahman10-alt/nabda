@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 11 and older. Tasks, goals and settings are backed up; per-phone state is not:
-     a running focus timer, the next reminder times, and the notification channel sounds. -->
+     a running focus timer, the next reminder times, the notification channel sounds, and
+     nabda_prefs (whether this phone was asked for notifications; the theme is restored from settings). -->
 <full-backup-content>
     <exclude domain="sharedpref" path="nabda_focus.xml" />
     <exclude domain="sharedpref" path="nabda_reminders.xml" />
     <exclude domain="sharedpref" path="nabda_sound.xml" />
+    <exclude domain="sharedpref" path="nabda_prefs.xml" />
 </full-backup-content>

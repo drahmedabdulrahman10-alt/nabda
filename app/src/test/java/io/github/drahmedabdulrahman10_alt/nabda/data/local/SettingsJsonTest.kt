@@ -49,6 +49,14 @@ class SettingsJsonTest {
     }
 
     @Test
+    fun emptyModel_takesTheProvidersDefault() {
+        val openRouter = SettingsJson.fromJson(SettingsJson.toJson(defaults.copy(aiProvider = "OPENROUTER", aiModelName = " ")))
+        assertEquals("google/gemini-2.5-flash", openRouter.aiModelName)
+        val gemini = SettingsJson.fromJson(SettingsJson.toJson(defaults.copy(aiProvider = "GEMINI", aiModelName = "")))
+        assertEquals("gemini-2.5-flash", gemini.aiModelName)
+    }
+
+    @Test
     fun brokenJson_givesTheDefaults() {
         assertEquals(defaults, SettingsJson.fromJson("{not json"))
     }

@@ -262,7 +262,7 @@ fun FixedTasksScreen(
                                 reminderEnabled = reminderEnabled,
                                 reminderHour = hour,
                                 reminderMinute = minute,
-                                nextOrder = habits.size + 1,
+                                nextOrder = (habits.maxOfOrNull { it.order } ?: 0) + 1, // size+1 would repeat an order after a delete
                                 weekDays = weekDays
                             )
                         } else {

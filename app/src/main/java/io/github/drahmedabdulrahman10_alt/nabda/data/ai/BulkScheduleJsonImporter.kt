@@ -138,7 +138,8 @@ object BulkScheduleJsonImporter {
         } catch (e: Exception) {
             Result.failure(
                 IllegalArgumentException(
-                    "تعذّرت قراءة النص (${e.localizedMessage ?: "خطأ في الصيغة"})."
+                    // The parser's own message is English and technical; say what to do instead.
+                    "تعذّرت قراءة النص؛ تأكد من نسخ الرد كاملًا من أول { إلى آخر }."
                 )
             )
         }

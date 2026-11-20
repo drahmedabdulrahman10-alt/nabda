@@ -5,10 +5,12 @@
         <exclude domain="sharedpref" path="nabda_focus.xml" />
         <exclude domain="sharedpref" path="nabda_reminders.xml" />
         <exclude domain="sharedpref" path="nabda_sound.xml" />
+        <exclude domain="sharedpref" path="nabda_prefs.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="nabda_focus.xml" />
         <exclude domain="sharedpref" path="nabda_reminders.xml" />
         <exclude domain="sharedpref" path="nabda_sound.xml" />
+        <exclude domain="sharedpref" path="nabda_prefs.xml" />
     </device-transfer>
 </data-extraction-rules>

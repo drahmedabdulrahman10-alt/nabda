@@ -534,7 +534,7 @@ internal fun StepRow(
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 BasicTextField(
                     value = text,
-                    onValueChange = { text = it.take(200) },
+                    onValueChange = { v -> if ('\n' in v) onFinishEdit(text) else text = v.take(200) },
                     textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
@@ -829,7 +829,7 @@ private fun AddOrEditGoalDialog(
                         // Steps can be corrected in place, without deleting and retyping them.
                         BasicTextField(
                             value = ms.title,
-                            onValueChange = { milestones[idx] = ms.copy(title = it.take(200)) },
+                            onValueChange = { milestones[idx] = ms.copy(title = it.replace('\n', ' ').take(200)) },
                             textStyle = MaterialTheme.typography.bodyMedium.copy(color = MaterialTheme.colorScheme.onSurface),
                             cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                             modifier = Modifier.weight(1f)

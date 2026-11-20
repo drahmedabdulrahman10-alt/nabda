@@ -74,7 +74,8 @@ object FocusTimer {
     val screenTaskId = MutableStateFlow<String?>(null)
 
     fun openScreen(taskId: String?) {
-        screenTaskId.value = taskId ?: _state.value?.taskId
+        val id = taskId ?: _state.value?.taskId ?: return // nothing running and no task: nothing to show
+        screenTaskId.value = id
         screenOpen.value = true
     }
 
@@ -265,7 +266,7 @@ object FocusTimer {
         NOTIFICATION_RUNNING,
         Intent(context, MainActivity::class.java)
             .putExtra(EXTRA_OPEN_FOCUS, true)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 

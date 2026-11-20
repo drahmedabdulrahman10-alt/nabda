@@ -34,6 +34,8 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -134,6 +136,9 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     private val database = NabdaDatabase(context.applicationContext)
     private val io = Dispatchers.IO.limitedParallelism(1)
     private val scope = CoroutineScope(SupervisorJob() + io)
+
+    /** One step is sent at a time, so a quick double tap can't create two tasks for it. */
+    private val sendStepLock = Mutex()
 
     private val tasks = MutableStateFlow<List<DailyTask>?>(null)
     private val fixedTasks = MutableStateFlow<List<FixedTask>?>(null)
@@ -351,7 +356,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                     title = dto.title.trim().take(300),
                     priority = dto.priority.name,
                     userId = LOCAL_USER_ID,
-                    createdAt = Timestamp(now - created.size),
+                    createdAt = Timestamp(now + created.size), // later in the list sorts later in the day
                     updatedAt = Timestamp(now)
                 )
             }
@@ -957,7 +962,10 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     override suspend fun setGoalFocusWeek(goalId: String, weekId: String?): Result<Unit> =
         editGoal(goalId) { it.copy(focusWeekId = weekId) }
 
-    override suspend fun sendMilestoneToDay(goalId: String, milestoneId: String, date: Date): Result<String> {
+    override suspend fun sendMilestoneToDay(goalId: String, milestoneId: String, date: Date): Result<String> =
+        sendStepLock.withLock { sendMilestoneToDayLocked(goalId, milestoneId, date) }
+
+    private suspend fun sendMilestoneToDayLocked(goalId: String, milestoneId: String, date: Date): Result<String> {
         val goal = goals.value.orEmpty().firstOrNull { it.id == goalId }
             ?: return Result.failure(IllegalArgumentException("الهدف غير موجود"))
         val milestone = goal.milestones.firstOrNull { it.id == milestoneId }

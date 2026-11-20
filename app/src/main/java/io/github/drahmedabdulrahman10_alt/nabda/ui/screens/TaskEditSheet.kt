@@ -96,7 +96,10 @@ internal fun TaskEditSheet(
         ) {
             OutlinedTextField(
                 value = title,
-                onValueChange = { title = it.take(300) },
+                // Enter saves instead of starting a new line, whatever the keyboard sends.
+                onValueChange = { v ->
+                    if ('\n' in v) { if (title.isNotBlank()) onSave(title, priority, reminder) } else title = v.take(300)
+                },
                 label = { Text("المهمة") },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { if (title.isNotBlank()) onSave(title, priority, reminder) }),
