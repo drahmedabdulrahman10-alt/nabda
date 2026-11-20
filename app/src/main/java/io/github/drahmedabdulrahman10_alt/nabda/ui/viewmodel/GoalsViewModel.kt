@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Goal
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.GoalMilestone
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.GoalTimeframe
+import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Date
@@ -31,7 +32,6 @@ data class GoalsScreenData(
 
 class GoalsViewModel(
     private val repository: NabdaRepository,
-    private val currentUserId: String
 ) : ViewModel() {
 
     // Period groups the user closed and goals the user opened, kept while visiting other tabs.
@@ -43,8 +43,8 @@ class GoalsViewModel(
     val message: StateFlow<String?> = _message.asStateFlow()
 
     val uiState: StateFlow<UiState<GoalsScreenData>> = combine(
-        repository.observeGoals(currentUserId),
-        repository.observeTasks(currentUserId)
+        repository.observeGoals(),
+        repository.observeTasks()
     ) { goals, tasks ->
             val stepDates = tasks
                 .filter { !it.isCompleted && it.goalId != null && it.milestoneId != null }
@@ -153,7 +153,7 @@ class GoalsViewModel(
     }
 
     private fun currentWeekId(): String =
-        ArabicCalendarUtils.buildWeekId(currentUserId, ArabicCalendarUtils.getSaturdayOfWeek(Date()))
+        ArabicCalendarUtils.buildWeekId(LOCAL_USER_ID, ArabicCalendarUtils.getSaturdayOfWeek(Date()))
 
     fun deleteGoal(goalId: String) {
         viewModelScope.launch { repository.deleteGoal(goalId) }

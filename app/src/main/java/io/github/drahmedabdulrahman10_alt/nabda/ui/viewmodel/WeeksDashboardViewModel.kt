@@ -11,6 +11,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.ai.BulkScheduleJsonImporter
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.ScheduleImportSummary
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
+import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Date
@@ -35,7 +36,6 @@ data class WeeksDashboardData(
 
 class WeeksDashboardViewModel(
     private val repository: NabdaRepository,
-    private val currentUserId: String
 ) : ViewModel() {
 
     // Where the calendar was left; the ViewModel outlives a visit to another tab.
@@ -51,7 +51,7 @@ class WeeksDashboardViewModel(
     val statusBannerMessage: StateFlow<String?> = _statusBannerMessage.asStateFlow()
 
     val uiState: StateFlow<UiState<WeeksDashboardData>> = combine(
-        repository.observeTasks(currentUserId),
+        repository.observeTasks(),
         repository.observeWeekReflections()
     ) { tasks, reflections ->
         UiState.Success(WeeksDashboardData(tasksByDate(tasks), reflections)) as UiState<WeeksDashboardData>
@@ -94,11 +94,7 @@ class WeeksDashboardViewModel(
     fun addTaskForDate(targetDate: Date, title: String, priority: TaskPriority) {
         if (title.isBlank()) return
         viewModelScope.launch {
-            val dayIdRes = repository.ensureDateInitialized(targetDate)
-            val dayId = dayIdRes.getOrElse {
-                _statusBannerMessage.value = "تعذّر تهيئة اليوم لإضافة المهمة"
-                return@launch
-            }
+            val dayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, ArabicCalendarUtils.startOfDay(targetDate))
             val createRes = repository.createTask(dayId, title.trim(), priority)
             if (createRes.isSuccess) {
                 _statusBannerMessage.value =
@@ -108,14 +104,8 @@ class WeeksDashboardViewModel(
     }
 
     fun openOrCreateDayForDate(targetDate: Date, onReady: (String) -> Unit) {
-        val targetDayId = ArabicCalendarUtils.buildDayId(
-            currentUserId,
-            ArabicCalendarUtils.startOfDay(targetDate)
-        )
-        viewModelScope.launch {
-            repository.ensureDateInitialized(targetDate)
-            onReady(targetDayId)
-        }
+        // Days need no setup: a day id is just its date.
+        onReady(ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, ArabicCalendarUtils.startOfDay(targetDate)))
     }
 
     fun importBulkScheduleJson(

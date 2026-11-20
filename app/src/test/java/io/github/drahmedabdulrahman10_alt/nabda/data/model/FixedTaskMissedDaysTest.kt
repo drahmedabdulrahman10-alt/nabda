@@ -2,6 +2,7 @@ package io.github.drahmedabdulrahman10_alt.nabda.data.model
 
 import io.github.drahmedabdulrahman10_alt.nabda.date
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
 import java.util.Date
 import org.junit.Assert.assertEquals
 import org.junit.Test

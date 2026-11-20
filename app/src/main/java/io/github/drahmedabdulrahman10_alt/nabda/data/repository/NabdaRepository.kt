@@ -46,18 +46,17 @@ const val LOCAL_USER_ID = "local"
 interface NabdaRepository {
     /** Week reflections by week id (see ArabicCalendarUtils.buildWeekId). */
     fun observeWeekReflections(): Flow<Map<String, String>>
-    fun observeTasks(userId: String): Flow<List<DailyTask>>
-    fun observeFixedTasks(userId: String): Flow<List<FixedTask>>
-    fun observeFixedTaskCompletions(userId: String): Flow<List<FixedTaskCompletion>>
-    fun observeContacts(userId: String): Flow<List<Contact>>
-    fun observePinnedContactCompletions(userId: String): Flow<List<PinnedContactCompletion>>
-    fun observeQuotes(userId: String): Flow<List<Quote>>
-    fun observeUserSettings(userId: String): Flow<UserSettings?>
-    fun observeGoals(userId: String): Flow<List<Goal>>
+    fun observeTasks(): Flow<List<DailyTask>>
+    fun observeFixedTasks(): Flow<List<FixedTask>>
+    fun observeFixedTaskCompletions(): Flow<List<FixedTaskCompletion>>
+    fun observeContacts(): Flow<List<Contact>>
+    fun observePinnedContactCompletions(): Flow<List<PinnedContactCompletion>>
+    fun observeQuotes(): Flow<List<Quote>>
+    fun observeUserSettings(): Flow<UserSettings?>
+    fun observeGoals(): Flow<List<Goal>>
 
     suspend fun updateWeekReflection(weekId: String, reflection: String)
     suspend fun importScheduleFromJson(scheduledDays: List<ScheduledDayDto>): Result<ScheduleImportSummary>
-    suspend fun ensureDateInitialized(targetDate: Date): Result<String>
 
     suspend fun createTask(dayId: String, title: String, priority: TaskPriority): Result<String>
     suspend fun restoreTask(task: DailyTask): Result<Unit>
@@ -278,36 +277,36 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     override fun observeWeekReflections(): Flow<Map<String, String>> = reflections.filterNotNull()
 
     // Unsorted: each screen orders tasks its own way (DailyTaskDayOrder for a day).
-    override fun observeTasks(userId: String): Flow<List<DailyTask>> = tasks.filterNotNull()
+    override fun observeTasks(): Flow<List<DailyTask>> = tasks.filterNotNull()
 
-    override fun observeFixedTasks(userId: String): Flow<List<FixedTask>> =
+    override fun observeFixedTasks(): Flow<List<FixedTask>> =
         fixedTasks.filterNotNull().map { list -> list.sortedBy { it.order } }
 
     // Completions outlive a deleted task so that undoing the delete brings its history back;
     // they are hidden here while the task is gone.
-    override fun observeFixedTaskCompletions(userId: String): Flow<List<FixedTaskCompletion>> =
+    override fun observeFixedTaskCompletions(): Flow<List<FixedTaskCompletion>> =
         combine(fixedCompletions.filterNotNull(), fixedTasks.filterNotNull()) { completions, existing ->
             val ids = existing.mapTo(HashSet()) { it.id }
             completions.filter { it.fixedTaskId in ids }
         }
 
-    override fun observeContacts(userId: String): Flow<List<Contact>> =
+    override fun observeContacts(): Flow<List<Contact>> =
         contacts.filterNotNull().map { list ->
             list.sortedWith(compareByDescending<Contact> { it.isPinned }.thenBy { it.name })
         }
 
-    override fun observePinnedContactCompletions(userId: String): Flow<List<PinnedContactCompletion>> =
+    override fun observePinnedContactCompletions(): Flow<List<PinnedContactCompletion>> =
         combine(contactCompletions.filterNotNull(), contacts.filterNotNull()) { completions, existing ->
             val ids = existing.mapTo(HashSet()) { it.id }
             completions.filter { it.contactId in ids }
         }
 
-    override fun observeQuotes(userId: String): Flow<List<Quote>> =
+    override fun observeQuotes(): Flow<List<Quote>> =
         quotes.filterNotNull().map { list -> list.sortedByDescending { it.createdAt?.millis ?: 0L } }
 
-    override fun observeUserSettings(userId: String): Flow<UserSettings?> = settings.filterNotNull()
+    override fun observeUserSettings(): Flow<UserSettings?> = settings.filterNotNull()
 
-    override fun observeGoals(userId: String): Flow<List<Goal>> =
+    override fun observeGoals(): Flow<List<Goal>> =
         goals.filterNotNull().map { list ->
             list.sortedWith(
                 compareBy<Goal> { it.effectiveIsCompleted() }
@@ -333,8 +332,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         }.onSuccess { reflections.update { it.orEmpty() + (weekId to text) } }
     }
 
-    override suspend fun ensureDateInitialized(targetDate: Date): Result<String> =
-        Result.success(ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, ArabicCalendarUtils.startOfDay(targetDate)))
+    private fun dayIdFor(date: Date) = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, ArabicCalendarUtils.startOfDay(date))
 
     override suspend fun importScheduleFromJson(
         scheduledDays: List<ScheduledDayDto>
@@ -516,7 +514,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     }
 
     override suspend fun moveTaskToDate(task: DailyTask, targetDate: Date): Result<String> {
-        val targetDayId = ensureDateInitialized(targetDate).getOrThrow()
+        val targetDayId = dayIdFor(targetDate)
         if (targetDayId == task.dayId) return Result.success(targetDayId)
         return moveTaskToDay(task.id, targetDayId, task.dayId).map { targetDayId }
     }
@@ -970,7 +968,7 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             ?: return Result.failure(IllegalArgumentException("الهدف غير موجود"))
         val milestone = goal.milestones.firstOrNull { it.id == milestoneId }
             ?: return Result.failure(IllegalArgumentException("الخطوة غير موجودة"))
-        val dayId = ensureDateInitialized(date).getOrElse { return Result.failure(it) }
+        val dayId = dayIdFor(date)
         val existing = tasks.value.orEmpty()
             .firstOrNull { it.goalId == goal.id && it.milestoneId == milestoneId && !it.isCompleted }
         if (existing != null) {

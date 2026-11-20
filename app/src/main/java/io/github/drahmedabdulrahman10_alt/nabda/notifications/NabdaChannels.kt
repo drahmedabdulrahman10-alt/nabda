@@ -160,7 +160,7 @@ object NabdaChannels {
         // Forget it in the settings too, or the next settings sync would bring it back.
         CoroutineScope(Dispatchers.IO).launch {
             val repository = RepositoryModule.provideNabdaRepository(context)
-            val s = repository.observeUserSettings(LOCAL_USER_ID).first() ?: return@launch
+            val s = repository.observeUserSettings().first() ?: return@launch
             repository.saveUserSettings(s.copy(customSounds = s.customSounds - owner.name))
         }
         return true

@@ -58,7 +58,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
 import android.content.Intent
 import android.media.RingtoneManager
 import androidx.compose.material.icons.filled.Remove
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.daysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
 import kotlinx.coroutines.delay
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect

@@ -154,7 +154,8 @@ fun GoalsScreen(
                 // One group per period name; month and year groups first, then other periods.
                 val groups = remember(data.goals) {
                     data.goals
-                        .groupBy { it.periodLabel.trim() }
+                        // Older goals were named "شهر نوفمبر 2026", newer ones "نوفمبر 2026": one group.
+                        .groupBy { it.periodLabel.trim().removePrefix("شهر ").trim() }
                         .entries
                         .sortedWith(
                             compareBy<Map.Entry<String, List<Goal>>>(

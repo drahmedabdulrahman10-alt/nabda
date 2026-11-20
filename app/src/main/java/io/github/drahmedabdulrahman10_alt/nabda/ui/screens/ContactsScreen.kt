@@ -148,6 +148,13 @@ fun ContactsScreen(
                                         )
                                     }
                                 }
+                                if (!contact.isActive) {
+                                    Text(
+                                        text = "موقوف مؤقتًا",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                                 Text(
                                     text = contact.phone,
                                     style = MaterialTheme.typography.bodySmall,
@@ -194,6 +201,7 @@ fun ContactsScreen(
         var name by remember(target) { mutableStateOf(target?.name.orEmpty()) }
         var phone by remember(target) { mutableStateOf(target?.phone.orEmpty()) }
         var isPinned by remember(target) { mutableStateOf(target?.isPinned ?: false) }
+        var isPaused by remember(target) { mutableStateOf(target?.isActive == false) }
 
         AlertDialog(
             onDismissRequest = {
@@ -233,6 +241,20 @@ fun ContactsScreen(
                             onCheckedChange = { isPinned = it }
                         )
                     }
+                    if (target != null) {
+                        // Pausing keeps the relative but leaves them out of the reminder and today's card.
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("إيقاف مؤقت (لا يظهر في التذكير)")
+                            Checkbox(
+                                checked = isPaused,
+                                onCheckedChange = { isPaused = it }
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -245,7 +267,8 @@ fun ContactsScreen(
                                 target.copy(
                                     name = name.trim(),
                                     phone = phone.trim(),
-                                    isPinned = isPinned
+                                    isPinned = isPinned,
+                                    isActive = !isPaused
                                 )
                             )
                         }

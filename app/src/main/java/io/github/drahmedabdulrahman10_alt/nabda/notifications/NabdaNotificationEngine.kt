@@ -1,6 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.daysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import android.Manifest
 import android.app.AlarmManager
@@ -106,7 +106,7 @@ object NabdaNotificationEngine {
 
         when (action) {
             ACTION_DAILY_QUOTE -> {
-                val quotes = repository.observeQuotes(LOCAL_USER_ID).first()
+                val quotes = repository.observeQuotes().first()
                 val (text, author) = quotes.randomOrNull()?.let { it.text to it.author }
                     ?: NabdaDefaults.defaultQuotes.random()
                 postNotification(
@@ -118,7 +118,7 @@ object NabdaNotificationEngine {
                 )
             }
             ACTION_DAILY_CONTACT -> {
-                val next = repository.observeContacts(LOCAL_USER_ID).first()
+                val next = repository.observeContacts().first()
                     .filter { it.isActive && !it.isPinned }
                     .minByOrNull { it.lastSuggested?.millis ?: 0L }
                     ?: return
@@ -130,19 +130,19 @@ object NabdaNotificationEngine {
                     "اليوم فرصة طيبة للاتصال بـ «${next.name}» والاطمئنان عليه."
                 )
                 // With rotation on, the next reminder moves on even if this one wasn't marked.
-                val settings = repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()
+                val settings = repository.observeUserSettings().first() ?: UserSettings()
                 if (settings.rotateContactsDaily && hasNotificationPermission(context)) {
                     repository.markContactSuggestedOrContacted(next.id)
                 }
             }
             ACTION_HABIT_CHECK -> {
-                val limit = (repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()).habitMissedDays
-                val doneDaysByTask = repository.observeFixedTaskCompletions(LOCAL_USER_ID).first()
+                val limit = (repository.observeUserSettings().first() ?: UserSettings()).habitMissedDays
+                val doneDaysByTask = repository.observeFixedTaskCompletions().first()
                     .groupBy({ it.fixedTaskId }, { it.dayId })
                     .mapValues { it.value.toHashSet() }
                 val now = Date()
                 // Only tasks still open today that were also missed on the [limit] days before it.
-                val lapsed = repository.observeFixedTasks(LOCAL_USER_ID).first()
+                val lapsed = repository.observeFixedTasks().first()
                     .filter { it.isActive && it.isScheduledOn(now) }
                     .mapNotNull { task ->
                         val done = doneDaysByTask[task.id].orEmpty()
@@ -170,7 +170,7 @@ object NabdaNotificationEngine {
             }
             ACTION_TASK_REMINDER -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
-                val task = repository.observeTasks(LOCAL_USER_ID).first()
+                val task = repository.observeTasks().first()
                     .firstOrNull { it.id == taskId && !it.isCompleted && it.reminderMinuteOfDay != null }
                     ?: return
                 postNotification(
@@ -183,10 +183,10 @@ object NabdaNotificationEngine {
             }
             ACTION_FIXED_TASK_REMINDER -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
-                val task = repository.observeFixedTasks(LOCAL_USER_ID).first()
+                val task = repository.observeFixedTasks().first()
                     .firstOrNull { it.id == taskId && it.isActive && it.reminderEnabled && it.isScheduledOn(Date()) }
                     ?: return
-                val alreadyDone = repository.observeFixedTaskCompletions(LOCAL_USER_ID).first()
+                val alreadyDone = repository.observeFixedTaskCompletions().first()
                     .any { it.fixedTaskId == taskId && it.dayId == todayId }
                 if (alreadyDone) return
                 postNotification(
@@ -205,8 +205,8 @@ object NabdaNotificationEngine {
     /** Sets (or cancels) every reminder alarm to match the current settings and daily tasks. */
     suspend fun rescheduleAll(context: Context) = rescheduleLock.withLock {
         val repository = RepositoryModule.provideNabdaRepository(context)
-        val settings = repository.observeUserSettings(LOCAL_USER_ID).first() ?: UserSettings()
-        val fixedTasks = repository.observeFixedTasks(LOCAL_USER_ID).first()
+        val settings = repository.observeUserSettings().first() ?: UserSettings()
+        val fixedTasks = repository.observeFixedTasks().first()
 
         scheduleSlot(
             context = context,
@@ -278,7 +278,7 @@ object NabdaNotificationEngine {
         val previousTaskCodes = prefs.getStringSet(KEY_TASK_CODES, emptySet()).orEmpty()
         val currentTaskCodes = HashSet<String>()
         val now = System.currentTimeMillis()
-        for (task in repository.observeTasks(LOCAL_USER_ID).first()) {
+        for (task in repository.observeTasks().first()) {
             val minute = task.reminderMinuteOfDay ?: continue
             if (task.isCompleted) continue
             val day = ArabicCalendarUtils.dateFromDayId(task.dayId) ?: continue

@@ -168,7 +168,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
     // flash of the default theme while the database loads.
     val lookPrefs = remember { context.getSharedPreferences("nabda_prefs", Context.MODE_PRIVATE) }
     val look by remember {
-        repository.observeUserSettings(LOCAL_USER_ID)
+        repository.observeUserSettings()
             .map { (it?.themeMode ?: "SYSTEM") to (it?.colorTheme ?: "NABDA") }
             .distinctUntilChanged()
     }.collectAsStateWithLifecycle(
@@ -192,7 +192,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
     val scope = rememberCoroutineScope()
     val notifier = remember { Notifier(snackbarHostState, scope) }
 
-    val dailyViewModel = nabdaViewModel { DailyTasksViewModel(it, LOCAL_USER_ID) }
+    val dailyViewModel = nabdaViewModel { DailyTasksViewModel(it) }
 
     // The widget's + button: show today on "اليوم" with the quick-add field focused.
     LaunchedEffect(quickAddRequest) {
@@ -323,7 +323,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                             QuotesScreen(uiState = dailyState, viewModel = dailyViewModel, modifier = contentModifier)
                         }
                         NabdaDestination.GOALS -> {
-                            val goalsViewModel = nabdaViewModel { GoalsViewModel(it, LOCAL_USER_ID) }
+                            val goalsViewModel = nabdaViewModel { GoalsViewModel(it) }
                             val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
                             GoalsScreen(
                                 uiState = goalsState,
@@ -332,7 +332,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                             )
                         }
                         NabdaDestination.SETTINGS -> {
-                            val settingsViewModel = nabdaViewModel { SettingsViewModel(it, LOCAL_USER_ID) }
+                            val settingsViewModel = nabdaViewModel { SettingsViewModel(it) }
                             val settingsState by settingsViewModel.settingsState.collectAsStateWithLifecycle()
                             SettingsScreen(
                                 settingsState = settingsState,
@@ -357,14 +357,14 @@ private fun CalendarDestination(
     onOpenDay: (String) -> Unit,
     modifier: Modifier
 ) {
-    val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it, LOCAL_USER_ID) }
+    val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it) }
     val weeksState by weeksViewModel.uiState.collectAsStateWithLifecycle()
     val data = (weeksState as? UiState.Success)?.data ?: WeeksDashboardData()
     ShowMessages(weeksViewModel.statusBannerMessage, weeksViewModel::clearStatusBanner)
 
     var reflectionWeekStart by remember { mutableStateOf<Date?>(null) }
     var openTask by remember { mutableStateOf<DailyTask?>(null) }
-    val goalsViewModel = nabdaViewModel { GoalsViewModel(it, LOCAL_USER_ID) }
+    val goalsViewModel = nabdaViewModel { GoalsViewModel(it) }
     val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
     val goalsData = (goalsState as? UiState.Success)?.data
     ShowMessages(goalsViewModel.message, goalsViewModel::clearMessage)
@@ -464,7 +464,7 @@ private fun MoreScreen(onOpen: (NabdaDestination) -> Unit, modifier: Modifier) {
 
 @Composable
 private fun ImportScheduleDialog(onDismiss: () -> Unit) {
-    val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it, LOCAL_USER_ID) }
+    val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it) }
     val isImporting by weeksViewModel.isImportingSchedule.collectAsStateWithLifecycle()
     val importError by weeksViewModel.importError.collectAsStateWithLifecycle()
     ShowMessages(weeksViewModel.statusBannerMessage, weeksViewModel::clearStatusBanner)
@@ -501,7 +501,7 @@ private fun FocusOverlay(repository: io.github.drahmedabdulrahman10_alt.nabda.da
     val open by FocusTimer.screenOpen.collectAsStateWithLifecycle()
     if (!open) return
     val taskId by FocusTimer.screenTaskId.collectAsStateWithLifecycle()
-    val tasks by remember { repository.observeTasks(LOCAL_USER_ID) }.collectAsStateWithLifecycle(initialValue = emptyList())
+    val tasks by remember { repository.observeTasks() }.collectAsStateWithLifecycle(initialValue = emptyList())
     FocusScreen(
         task = tasks.firstOrNull { it.id == taskId },
         onClose = { FocusTimer.screenOpen.value = false }

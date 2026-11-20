@@ -32,7 +32,7 @@ class NabdaApplication : Application() {
         // (and once at start), not on every task change.
         scope.launch {
             RepositoryModule.provideNabdaRepository(this@NabdaApplication)
-                .observeUserSettings(LOCAL_USER_ID)
+                .observeUserSettings()
                 .map { it ?: UserSettings() }
                 .distinctUntilChangedBy { listOf(it.soundMode, it.customSounds, it.loudFocus, it.loudTasks, it.loudQuotes, it.loudContacts, it.loudHabits) }
                 .collect { NabdaChannels.syncFromSettings(this@NabdaApplication, it) }
@@ -40,9 +40,9 @@ class NabdaApplication : Application() {
         scope.launch {
             val repository = RepositoryModule.provideNabdaRepository(this@NabdaApplication)
             combine(
-                repository.observeUserSettings(LOCAL_USER_ID),
-                repository.observeFixedTasks(LOCAL_USER_ID),
-                repository.observeTasks(LOCAL_USER_ID)
+                repository.observeUserSettings(),
+                repository.observeFixedTasks(),
+                repository.observeTasks()
             ) { _, _, _ -> }.collectLatest {
                 delay(500)
                 NabdaNotificationEngine.rescheduleAll(this@NabdaApplication)

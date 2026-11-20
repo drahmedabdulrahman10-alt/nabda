@@ -59,7 +59,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         val appContext = context.applicationContext
         runAsync {
             val repository = RepositoryModule.provideNabdaRepository(appContext)
-            val task = repository.observeTasks(LOCAL_USER_ID).first().firstOrNull { it.id == taskId }
+            val task = repository.observeTasks().first().firstOrNull { it.id == taskId }
             if (task != null) repository.toggleTaskCompleted(task.id, !task.isCompleted)
             update(appContext)
         }
@@ -123,7 +123,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
             val now = Date()
             val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, now)
             val tasks = RepositoryModule.provideNabdaRepository(context)
-                .observeTasks(LOCAL_USER_ID).first()
+                .observeTasks().first()
                 .filter { it.dayId == todayId }
                 .sortedWith(DailyTaskDayOrder)
             val remaining = tasks.filterNot { it.isCompleted }
@@ -224,7 +224,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         private suspend fun tintAddButton(context: Context, views: RemoteViews) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
             val settings = RepositoryModule.provideNabdaRepository(context)
-                .observeUserSettings(LOCAL_USER_ID).first()
+                .observeUserSettings().first()
             val night = when (settings?.themeMode) {
                 "DARK" -> true
                 "LIGHT" -> false

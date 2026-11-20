@@ -180,7 +180,7 @@ object FocusTimer {
         when (s.phase) {
             FocusPhase.FOCUS -> {
                 val repository = RepositoryModule.provideNabdaRepository(context)
-                val task = repository.observeTasks(LOCAL_USER_ID).first().firstOrNull { it.id == s.taskId }
+                val task = repository.observeTasks().first().firstOrNull { it.id == s.taskId }
                 val done = (task?.pomodoroDone ?: (s.session - 1)) + 1
                 repository.updateTaskPomodoro(s.taskId, s.planned, done)
                 // [FocusState.session] is the place in the plan; skipped sessions take a place too.

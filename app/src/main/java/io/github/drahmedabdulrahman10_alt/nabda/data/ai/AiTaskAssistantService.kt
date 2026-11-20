@@ -277,10 +277,7 @@ class AiTaskAssistantService {
      * Strips Markdown code fences (` ```json ` / ` ``` `) and extracts the JSON array of tasks.
      */
     internal fun parseTasksJsonArray(rawText: String): List<ParsedTaskDto> {
-        var cleaned = rawText.trim()
-            .replace(Regex("```json", RegexOption.IGNORE_CASE), "")
-            .replace("```", "")
-            .trim()
+        var cleaned = rawText.replace(JSON_FENCE, "").trim()
 
         val startBracket = cleaned.indexOf('[')
         val endBracket = cleaned.lastIndexOf(']')

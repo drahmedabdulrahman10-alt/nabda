@@ -16,6 +16,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.PinnedContactCompleti
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
+import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Calendar
@@ -78,11 +79,10 @@ data class DailyScreenData(
 
 class DailyTasksViewModel(
     private val repository: NabdaRepository,
-    private val currentUserId: String,
     private val aiTaskAssistantService: AiTaskAssistantService = AiTaskAssistantService()
 ) : ViewModel() {
 
-    private fun dayIdOf(date: Date) = ArabicCalendarUtils.buildDayId(currentUserId, date)
+    private fun dayIdOf(date: Date) = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, date)
 
     private val todayId = MutableStateFlow(dayIdOf(Date()))
     private val _selectedDayId = MutableStateFlow(todayId.value)
@@ -96,7 +96,7 @@ class DailyTasksViewModel(
     private val _aiDialogError = MutableStateFlow<String?>(null)
     val aiDialogError: StateFlow<String?> = _aiDialogError.asStateFlow()
 
-    private val latestSettings = MutableStateFlow(UserSettings(id = currentUserId, userId = currentUserId))
+    private val latestSettings = MutableStateFlow(UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID))
 
     private data class TaskStreams(
         val tasks: List<DailyTask>,
@@ -112,22 +112,22 @@ class DailyTasksViewModel(
 
     val uiState: StateFlow<UiState<DailyScreenData>> = combine(
         combine(
-            repository.observeTasks(currentUserId),
-            repository.observeFixedTasks(currentUserId),
-            repository.observeFixedTaskCompletions(currentUserId),
+            repository.observeTasks(),
+            repository.observeFixedTasks(),
+            repository.observeFixedTaskCompletions(),
             ::TaskStreams
         ),
         combine(
-            repository.observeContacts(currentUserId),
-            repository.observePinnedContactCompletions(currentUserId),
-            repository.observeQuotes(currentUserId),
+            repository.observeContacts(),
+            repository.observePinnedContactCompletions(),
+            repository.observeQuotes(),
             ::PeopleStreams
         ),
-        repository.observeUserSettings(currentUserId),
+        repository.observeUserSettings(),
         _selectedDayId,
         todayId
     ) { taskStreams, people, settings, dayId, today ->
-        val effectiveSettings = settings ?: UserSettings(id = currentUserId, userId = currentUserId)
+        val effectiveSettings = settings ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
         latestSettings.value = effectiveSettings
         UiState.Success(buildDailyScreenData(taskStreams, people, dayId, today, effectiveSettings))
             as UiState<DailyScreenData>
@@ -368,7 +368,7 @@ class DailyTasksViewModel(
         // Quote of the day: stable for a given day, different between days.
         val allQuotes = people.quotes.ifEmpty {
             NabdaDefaults.defaultQuotes.mapIndexed { idx, (text, author) ->
-                Quote(id = "default_$idx", text = text, author = author, userId = currentUserId)
+                Quote(id = "default_$idx", text = text, author = author, userId = LOCAL_USER_ID)
             }
         }
         val dailyQuote = allQuotes[(selectedDayId.hashCode() and Int.MAX_VALUE) % allQuotes.size]
@@ -410,7 +410,7 @@ class DailyTasksViewModel(
                 fixedTask = habit,
                 isCompletedOnSelectedDay = doneOnSelected,
                 currentStreakDays = streak,
-                isWarningActive = habit.missedDaysBefore(now, doneDays, currentUserId) >= userSettings.habitMissedDays
+                isWarningActive = habit.missedDaysBefore(now, doneDays, LOCAL_USER_ID) >= userSettings.habitMissedDays
             )
         }
 

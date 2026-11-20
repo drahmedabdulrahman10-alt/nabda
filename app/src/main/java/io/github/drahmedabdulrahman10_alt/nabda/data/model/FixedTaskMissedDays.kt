@@ -26,14 +26,6 @@ fun FixedTask.missedDaysBefore(day: Date, doneDayIds: Set<String>, userId: Strin
     return missed
 }
 
-/** "يومًا" / "يومين" / "3 أيام" / "11 يومًا". */
-fun daysLabel(days: Int): String = when {
-    days == 1 -> "يومًا"
-    days == 2 -> "يومين"
-    days in 3..10 -> "$days أيام"
-    else -> "$days يومًا"
-}
-
 /** Order of a day's tasks: open before done, then "مهمة" / "عادية" / "لاحقًا", then the user's own order. */
 val DailyTaskDayOrder: Comparator<DailyTask> =
     compareBy<DailyTask>({ it.isCompleted }, { it.priorityEnum.sortOrder }, { it.sortKey })

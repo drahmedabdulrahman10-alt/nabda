@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
+import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,7 +21,6 @@ import kotlinx.coroutines.launch
 
 class SettingsViewModel(
     private val repository: NabdaRepository,
-    private val currentUserId: String,
     private val aiService: AiTaskAssistantService = AiTaskAssistantService()
 ) : ViewModel() {
 
@@ -30,9 +30,9 @@ class SettingsViewModel(
     private val _isTestingAiConnection = MutableStateFlow(false)
     val isTestingAiConnection: StateFlow<Boolean> = _isTestingAiConnection.asStateFlow()
 
-    val settingsState: StateFlow<UiState<UserSettings>> = repository.observeUserSettings(currentUserId)
+    val settingsState: StateFlow<UiState<UserSettings>> = repository.observeUserSettings()
         .map<UserSettings?, UiState<UserSettings>> { settings ->
-            UiState.Success(settings ?: UserSettings(id = currentUserId, userId = currentUserId))
+            UiState.Success(settings ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID))
         }
         .catch { e ->
             Log.w(TAG, "Error observing user settings", e)

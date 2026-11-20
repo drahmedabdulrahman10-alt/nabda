@@ -16,3 +16,6 @@ fun minutesLabel(n: Int) = countLabel(n, "دقيقة واحدة", "دقيقتي�
 fun tasksLabel(n: Int) = countLabel(n, "مهمة واحدة", "مهمتين", "مهام", "مهمة")
 fun goalsLabel(n: Int) = countLabel(n, "هدف واحد", "هدفين", "أهداف", "هدفًا")
 fun calendarDaysLabel(n: Int) = countLabel(n, "يوم واحد", "يومين", "أيام", "يومًا")
+
+/** For "انقطعت ... عن": "يومًا" / "يومين" / "3 أيام" / "11 يومًا". */
+fun daysLabel(n: Int) = countLabel(n, "يومًا", "يومين", "أيام", "يومًا")
