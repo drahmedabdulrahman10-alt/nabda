@@ -459,11 +459,11 @@ private fun MoreScreen(onOpen: (NabdaDestination) -> Unit, modifier: Modifier) {
             if (index != entries.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
-    if (showImport) ImportScheduleDialog(onDismiss = { showImport = false })
+    if (showImport) ImportScheduleDialog(onDismiss = { showImport = false }, onOpen = onOpen)
 }
 
 @Composable
-private fun ImportScheduleDialog(onDismiss: () -> Unit) {
+private fun ImportScheduleDialog(onDismiss: () -> Unit, onOpen: (NabdaDestination) -> Unit) {
     val weeksViewModel = nabdaViewModel { WeeksDashboardViewModel(it) }
     val isImporting by weeksViewModel.isImportingSchedule.collectAsStateWithLifecycle()
     val importError by weeksViewModel.importError.collectAsStateWithLifecycle()
@@ -476,7 +476,22 @@ private fun ImportScheduleDialog(onDismiss: () -> Unit) {
             onDismiss()
         },
         onClearError = weeksViewModel::clearImportError,
-        onImportJson = { rawJson -> weeksViewModel.importBulkScheduleJson(rawJson) { onDismiss() } }
+        onImportJson = { rawJson ->
+            weeksViewModel.importBulkScheduleJson(rawJson) { summary ->
+                onDismiss()
+                // Show the imported schedule right away: the calendar's week of its first day.
+                summary.firstImportedDayId?.let(ArabicCalendarUtils::dateFromDayId)?.let { first ->
+                    val cal = java.util.Calendar.getInstance().apply { time = first }
+                    weeksViewModel.calendarPosition.apply {
+                        weekAnchor = first
+                        year = cal.get(java.util.Calendar.YEAR)
+                        month = cal.get(java.util.Calendar.MONTH)
+                        mode = io.github.drahmedabdulrahman10_alt.nabda.ui.components.CalendarGridMode.WEEK
+                    }
+                    onOpen(NabdaDestination.CALENDAR)
+                }
+            }
+        }
     )
 }
 

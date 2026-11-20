@@ -10,6 +10,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -23,13 +24,27 @@ class Notifier(
     fun show(message: String, onUndo: (() -> Unit)? = null) {
         scope.launch {
             hostState.currentSnackbarData?.dismiss()
+            if (onUndo == null) {
+                hostState.showSnackbar(message = message, duration = SnackbarDuration.Short)
+                return@launch
+            }
+            // "تراجع" stays a little longer than a plain message (about 6 seconds instead of 4).
+            val timeout = launch {
+                delay(UNDO_MILLIS)
+                hostState.currentSnackbarData?.dismiss()
+            }
             val result = hostState.showSnackbar(
                 message = message,
-                actionLabel = if (onUndo != null) "تراجع" else null,
-                duration = SnackbarDuration.Short
+                actionLabel = "تراجع",
+                duration = SnackbarDuration.Indefinite
             )
-            if (result == SnackbarResult.ActionPerformed) onUndo?.invoke()
+            timeout.cancel()
+            if (result == SnackbarResult.ActionPerformed) onUndo()
         }
+    }
+
+    private companion object {
+        const val UNDO_MILLIS = 6_000L
     }
 }
 

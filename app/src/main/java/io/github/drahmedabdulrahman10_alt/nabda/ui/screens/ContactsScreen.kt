@@ -32,6 +32,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -104,6 +109,25 @@ fun ContactsScreen(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                         )
+                    }
+                }
+            }
+
+            if (contacts.isEmpty()) {
+                item {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text(
+                            text = "لم تضف أقارب بعد. أضف من تحب أن تتذكر التواصل معهم.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        OutlinedButton(onClick = { showAddDialog = true }) { Text("أضف أول قريب") }
                     }
                 }
             }
@@ -211,6 +235,34 @@ fun ContactsScreen(
             title = { Text(if (target == null) "إضافة قريب (صلة رحم)" else "تعديل بيانات القريب") },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // Fills both fields from the phone's contacts; the picker grants access to the
+                    // one number chosen, so no contacts permission is needed.
+                    val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+                        val uri = result.data?.data ?: return@rememberLauncherForActivityResult
+                        runCatching {
+                            context.contentResolver.query(
+                                uri,
+                                arrayOf(
+                                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                                    ContactsContract.CommonDataKinds.Phone.NUMBER
+                                ),
+                                null, null, null
+                            )?.use { c ->
+                                if (c.moveToFirst()) {
+                                    if (name.isBlank()) name = c.getString(0).orEmpty()
+                                    phone = c.getString(1).orEmpty().filter { it.isDigit() || it == '+' }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            runCatching {
+                                pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI))
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("اختيار من جهات الاتصال") }
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },

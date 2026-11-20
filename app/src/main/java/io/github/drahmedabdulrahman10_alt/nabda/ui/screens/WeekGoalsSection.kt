@@ -1,6 +1,8 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import java.util.Date
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -164,6 +166,7 @@ fun WeekGoalsSection(
         SendStepToDaySheet(
             stepTitle = step.title,
             onDismiss = { sending = null },
+            startFrom = ArabicCalendarUtils.dateFromDayId(weekId) ?: Date(),
             onPick = { date ->
                 sending = null
                 viewModel.sendMilestoneToDay(goal.id, step.id, date)

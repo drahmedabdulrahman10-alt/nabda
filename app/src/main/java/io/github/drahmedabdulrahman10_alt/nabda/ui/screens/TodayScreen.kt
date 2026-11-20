@@ -213,7 +213,7 @@ fun TodayScreen(
                     pinnedContacts = data.pinnedContacts,
                     onContactDone = { contact ->
                         viewModel.markRotatingContactDone(contact)
-                        notifier.show("تقبّل الله صلتك لـ «${contact.name}»")
+                        notifier.show("تقبّل الله صلتك لـ «${contact.name}»") { viewModel.restoreContact(contact) }
                     },
                     onTogglePinned = { viewModel.togglePinnedContact(it.contact, it.isCompletedOnSelectedDay) }
                 )
@@ -266,6 +266,14 @@ fun TodayScreen(
                         onOpen = { editingTask = task },
                         onDelete = { taskActions.delete(task) },
                         onPostpone = { taskActions.postpone(task) },
+                        onCyclePriority = {
+                            val next = when (task.priorityEnum) {
+                                TaskPriority.HIGH -> TaskPriority.MEDIUM
+                                TaskPriority.MEDIUM -> TaskPriority.LOW
+                                TaskPriority.LOW -> TaskPriority.HIGH
+                            }
+                            viewModel.updateTask(task.id, task.title, next, task.reminderMinuteOfDay)
+                        },
                         swipeEnabled = draggedTaskId == null,
                         modifier = if (isDragged) {
                             Modifier
@@ -557,11 +565,18 @@ private fun RemindersBlock(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    IconButton(onClick = { launchPhoneDialer(context, suggestedContact.phone) }) {
+                    // Calling or messaging from here counts as keeping in touch (with "تراجع").
+                    IconButton(onClick = {
+                        launchPhoneDialer(context, suggestedContact.phone)
+                        onContactDone(suggestedContact)
+                    }) {
                         Icon(Icons.Default.Call, contentDescription = "اتصال")
                     }
                     IconButton(
-                        onClick = { launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name) }
+                        onClick = {
+                            launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name)
+                            onContactDone(suggestedContact)
+                        }
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "رسالة واتساب")
                     }
@@ -663,6 +678,7 @@ private fun TaskRow(
     onOpen: () -> Unit,
     onDelete: () -> Unit,
     onPostpone: () -> Unit,
+    onCyclePriority: () -> Unit,
     modifier: Modifier = Modifier,
     swipeEnabled: Boolean = true,
     dragModifier: Modifier = Modifier
@@ -798,12 +814,20 @@ private fun TaskRow(
                     )
                 }
                 if (!task.isCompleted) {
-                    Spacer(Modifier.width(8.dp))
+                    // Tapping the dot steps the priority: مهمة → عادية → لاحقًا → مهمة.
                     Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(8.dp)
-                            .background(priorityColor(task.priorityEnum), CircleShape)
-                    )
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable(onClickLabel = "تغيير الأولوية", onClick = onCyclePriority)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(10.dp)
+                                .background(priorityColor(task.priorityEnum), CircleShape)
+                        )
+                    }
                 }
             }
         }
@@ -954,11 +978,13 @@ private fun QuickAddBar(
 /** Shown on "اليوم" while a focus session runs; tapping it returns to the timer. */
 @Composable
 private fun FocusBanner(state: io.github.drahmedabdulrahman10_alt.nabda.focus.FocusState) {
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    var now by remember { androidx.compose.runtime.mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(state) {
-        while (true) {
-            now = System.currentTimeMillis()
+        now = System.currentTimeMillis()
+        // Only a running phase counts down; paused or waiting shows a fixed time, so no ticking.
+        while (state.endsAt != 0L) {
             kotlinx.coroutines.delay(1000)
+            now = System.currentTimeMillis()
         }
     }
     val remaining = state.remaining(now)

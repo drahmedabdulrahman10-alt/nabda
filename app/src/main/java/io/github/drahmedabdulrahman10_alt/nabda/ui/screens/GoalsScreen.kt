@@ -594,11 +594,14 @@ internal fun StepRow(
 internal fun SendStepToDaySheet(
     stepTitle: String,
     onDismiss: () -> Unit,
+    // The first day offered: today, or the start of a later week the calendar is showing.
+    startFrom: Date = Date(),
     onPick: (Date) -> Unit
 ) {
     val context = LocalContext.current
-    val days = remember {
-        val cal = java.util.Calendar.getInstance()
+    val days = remember(startFrom) {
+        val today = ArabicCalendarUtils.startOfDay(Date())
+        val cal = java.util.Calendar.getInstance().apply { time = maxOf(today, ArabicCalendarUtils.startOfDay(startFrom)) }
         List(7) {
             val d = ArabicCalendarUtils.startOfDay(cal.time)
             cal.add(java.util.Calendar.DAY_OF_YEAR, 1)
