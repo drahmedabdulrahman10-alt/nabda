@@ -23,6 +23,10 @@ class NabdaNotificationReceiver : BroadcastReceiver() {
             try {
                 if (action in NabdaNotificationEngine.reminderActions) {
                     NabdaNotificationEngine.deliver(appContext, action, intent)
+                } else if (action in NabdaNotificationEngine.buttonActions) {
+                    // "✓ تم" / "أجّل" on a notification; the app updates itself from the change.
+                    NabdaNotificationEngine.handleButton(appContext, action, intent)
+                    return@launch
                 }
                 NabdaNotificationEngine.rescheduleAll(appContext)
                 // After a boot or a clock / time zone change, "today" on the widget may have moved.

@@ -1,5 +1,14 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material.icons.filled.Mic
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.speech.RecognizerIntent
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatCountdown
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
@@ -141,6 +150,7 @@ fun TodayScreen(
 
     var editingTask by remember { mutableStateOf<DailyTask?>(null) }
     var showAiDialog by remember { mutableStateOf(false) }
+    var showOverdue by remember { mutableStateOf(false) }
 
     // Reordering: a long press lifts a task, dragging moves it, and the new order is saved on release.
     // dragOrder holds the order shown while dragging (and until the saved order comes back).
@@ -186,6 +196,12 @@ fun TodayScreen(
             ?.takeIf { it.toSet() == tasksById.keys }
             ?.mapNotNull { tasksById[it] }
             ?: data.tasks
+        // Optional (settings): done tasks fold under one line when there are more than two.
+        // Done tasks sort last, so hiding them never moves the open ones being dragged.
+        var showDone by rememberSaveable { mutableStateOf(false) }
+        val doneCount = shownTasks.count { it.isCompleted }
+        val foldDone = data.foldDoneTasks && doneCount > 2 && draggedTaskId == null
+        val listedTasks = if (foldDone && !showDone) shownTasks.filterNot { it.isCompleted } else shownTasks
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f),
@@ -223,11 +239,7 @@ fun TodayScreen(
                     OverdueBanner(
                         dayId = data.selectedDayId,
                         count = data.overdueTasks.size,
-                        onCarryOver = {
-                            val moved = data.overdueTasks
-                            viewModel.moveTasksToToday(moved)
-                            notifier.show("تم ترحيل ${tasksLabel(moved.size)} إلى اليوم") { viewModel.restoreTasks(moved) }
-                        }
+                        onOpen = { showOverdue = true }
                     )
                 }
             }
@@ -248,7 +260,7 @@ fun TodayScreen(
                     )
                 }
             } else {
-                items(shownTasks, key = { it.id }) { task ->
+                items(listedTasks, key = { it.id }) { task ->
                     val isDragged = task.id == draggedTaskId
                     val currentIds by rememberUpdatedState(shownTasks.map { it.id })
                     // pointerInput keeps its first lambdas; these give it today's values.
@@ -323,6 +335,32 @@ fun TodayScreen(
                         }
                     )
                 }
+                if (foldDone) {
+                    item(key = "done_fold") {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showDone = !showDone }
+                                .heightIn(min = 48.dp)
+                                .padding(horizontal = 12.dp)
+                        ) {
+                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "المنجزة ($doneCount)",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = if (showDone) "إخفاء" else "عرض",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+                }
             }
 
             item(key = "daily_title") {
@@ -354,6 +392,10 @@ fun TodayScreen(
 
     editingTask?.let { task ->
         TaskSheetHost(task, viewModel) { editingTask = null }
+    }
+
+    if (showOverdue && data != null) {
+        OverdueSheet(tasks = data.overdueTasks, viewModel = viewModel, onDismiss = { showOverdue = false })
     }
 
     if (showAiDialog) {
@@ -504,6 +546,8 @@ private fun RemindersBlock(
 ) {
     val context = LocalContext.current
     var quoteExpanded by rememberSaveable(quote.id) { mutableStateOf(false) }
+    // The quote stays first on the screen; relatives get their own box under it.
+    Column {
     Surface(
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -543,8 +587,18 @@ private fun RemindersBlock(
                     }
                 }
             }
+        }
+    }
+    if (suggestedContact != null || pinnedContacts.isNotEmpty()) Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 8.dp)
+    ) {
+        Column(modifier = Modifier.animateContentSize()) {
             if (suggestedContact != null) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -586,7 +640,7 @@ private fun RemindersBlock(
                 }
             }
             if (pinnedContacts.isNotEmpty()) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (suggestedContact != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(horizontal = 12.dp)
@@ -609,10 +663,11 @@ private fun RemindersBlock(
             }
         }
     }
+    }
 }
 
 @Composable
-private fun OverdueBanner(dayId: String, count: Int, onCarryOver: () -> Unit) {
+private fun OverdueBanner(dayId: String, count: Int, onOpen: () -> Unit) {
     var dismissed by rememberSaveable(dayId) { mutableStateOf(false) }
     if (dismissed) return
     Surface(
@@ -622,6 +677,7 @@ private fun OverdueBanner(dayId: String, count: Int, onCarryOver: () -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 8.dp)
+            .clickable(onClick = onOpen)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -632,7 +688,7 @@ private fun OverdueBanner(dayId: String, count: Int, onCarryOver: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.weight(1f)
             )
-            TextButton(onClick = onCarryOver) { Text("رحّلها لليوم") }
+            TextButton(onClick = onOpen) { Text("اعرضها") }
             IconButton(onClick = { dismissed = true }) {
                 Icon(Icons.Default.Close, contentDescription = "إخفاء")
             }
@@ -898,11 +954,14 @@ private fun TaskPriority.next(): TaskPriority = when (this) {
 @Composable
 private fun QuickAddBar(
     focusRequest: Int,
-    onAdd: (String, TaskPriority) -> Unit,
+    onAdd: (String, TaskPriority, Int?) -> Unit,
     onOpenAi: () -> Unit
 ) {
+    val context = LocalContext.current
+    val notifier = LocalNotifier.current
     var text by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf(TaskPriority.MEDIUM) }
+    var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(focusRequest) {
@@ -914,62 +973,143 @@ private fun QuickAddBar(
     }
     val submit = {
         if (text.isNotBlank()) {
-            onAdd(text, priority)
+            onAdd(text, priority, reminder)
             text = ""
             priority = TaskPriority.MEDIUM
+            reminder = null
         }
     }
+    // Dictation through Android's own speech screen: no permission and no AI key needed.
+    val dictate = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val heard = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (!heard.isNullOrBlank()) text = (if (text.isBlank()) heard else "$text $heard").take(300)
+    }
+    // Notifications are asked for when first needed: the first reminder.
+    val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (!granted) notifier.show("الإشعارات مقفولة، فلن يرن التذكير. فعّلها من إعدادات الهاتف.")
+    }
+    val pickTime = {
+        val start = reminder ?: (java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) + 1).coerceAtMost(23) * 60
+        android.app.TimePickerDialog(
+            context,
+            { _, hour, minute ->
+                reminder = hour * 60 + minute
+                if (!NabdaNotificationEngine.hasNotificationPermission(context) && android.os.Build.VERSION.SDK_INT >= 33) {
+                    askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
+            },
+            start / 60,
+            start % 60,
+            android.text.format.DateFormat.is24HourFormat(context)
+        ).show()
+    }
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)
-        ) {
-            TextField(
-                value = text,
-                onValueChange = { text = it.take(300) },
-                placeholder = { Text("أضف مهمة…") },
-                singleLine = true,
-                shape = RoundedCornerShape(26.dp),
-                colors = TextFieldDefaults.colors(
-                    focusedIndicatorColor = Color.Transparent,
-                    unfocusedIndicatorColor = Color.Transparent
-                ),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Sentences,
-                    imeAction = ImeAction.Done
-                ),
-                // Keep the keyboard open after adding so several tasks can be typed in a row.
-                keyboardActions = KeyboardActions(onDone = { submit() }),
-                leadingIcon = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .padding(start = 6.dp)
-                            .clip(RoundedCornerShape(50))
-                            .clickable { priority = priority.next() }
-                            .heightIn(min = 40.dp)
-                            .padding(horizontal = 8.dp)
-                            .semantics { contentDescription = "الأولوية: ${priority.labelAr}" }
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .background(priorityColor(priority), CircleShape)
+        Column(modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp)) {
+            // While typing: the reminder and the priority, so the task is added complete in one go.
+            if (text.isNotBlank()) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(bottom = 4.dp)
+                ) {
+                    FilterChip(
+                        selected = reminder != null,
+                        onClick = { if (reminder != null) reminder = null else pickTime() },
+                        label = { Text(reminder?.let { "تذكير ${formatClock(it)} ✕" } ?: "تذكير") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.NotificationsNone,
+                                contentDescription = null,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize)
+                            )
+                        }
+                    )
+                    for (option in listOf(TaskPriority.HIGH, TaskPriority.MEDIUM, TaskPriority.LOW)) {
+                        FilterChip(
+                            selected = priority == option,
+                            onClick = { priority = option },
+                            label = { Text(option.labelAr) },
+                            leadingIcon = {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(priorityColor(option), CircleShape)
+                                )
+                            }
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(priority.labelAr, style = MaterialTheme.typography.labelMedium)
                     }
-                },
-                trailingIcon = {
-                    IconButton(onClick = onOpenAi) {
-                        Icon(Icons.Default.AutoAwesome, contentDescription = "إضافة ذكية بالصوت أو النص")
-                    }
-                },
-                modifier = Modifier.weight(1f).focusRequester(focusRequester)
-            )
-            Spacer(Modifier.width(8.dp))
-            FilledIconButton(onClick = submit, enabled = text.isNotBlank(), modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إضافة المهمة")
+                }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextField(
+                    value = text,
+                    onValueChange = { text = it.take(300) },
+                    placeholder = { Text("أضف مهمة…") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(26.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent
+                    ),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
+                        imeAction = ImeAction.Done
+                    ),
+                    // Keep the keyboard open after adding so several tasks can be typed in a row.
+                    keyboardActions = KeyboardActions(onDone = { submit() }),
+                    leadingIcon = if (text.isBlank()) {
+                        {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable { priority = priority.next() }
+                                    .heightIn(min = 40.dp)
+                                    .padding(horizontal = 8.dp)
+                                    .semantics { contentDescription = "الأولوية: ${priority.labelAr}" }
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(10.dp)
+                                        .background(priorityColor(priority), CircleShape)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(priority.labelAr, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    trailingIcon = {
+                        Row {
+                            IconButton(onClick = {
+                                try {
+                                    dictate.launch(
+                                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ar")
+                                            .putExtra(RecognizerIntent.EXTRA_PROMPT, "قل المهمة")
+                                    )
+                                } catch (e: ActivityNotFoundException) {
+                                    notifier.show("الإملاء الصوتي غير متاح على هذا الهاتف")
+                                }
+                            }) {
+                                Icon(Icons.Default.Mic, contentDescription = "إملاء المهمة بالصوت")
+                            }
+                            IconButton(onClick = onOpenAi) {
+                                Icon(Icons.Default.AutoAwesome, contentDescription = "إضافة عدة مهام من نص")
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f).focusRequester(focusRequester)
+                )
+                Spacer(Modifier.width(8.dp))
+                FilledIconButton(onClick = submit, enabled = text.isNotBlank(), modifier = Modifier.size(48.dp)) {
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "إضافة المهمة")
+                }
             }
         }
     }

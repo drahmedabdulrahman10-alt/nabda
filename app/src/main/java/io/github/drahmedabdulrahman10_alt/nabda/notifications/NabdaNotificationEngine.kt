@@ -1,6 +1,8 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
 import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.dialIntent
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.whatsAppIntent
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import android.Manifest
 import android.app.AlarmManager
@@ -48,6 +50,15 @@ object NabdaNotificationEngine {
         ACTION_TASK_REMINDER
     )
 
+    // Buttons on the notifications themselves (handled without opening the app).
+    const val ACTION_TASK_DONE = "$PREFIX.ACTION_TASK_DONE"
+    const val ACTION_TASK_SNOOZE = "$PREFIX.ACTION_TASK_SNOOZE"
+    const val ACTION_FIXED_DONE = "$PREFIX.ACTION_FIXED_DONE"
+    val buttonActions = setOf(ACTION_TASK_DONE, ACTION_TASK_SNOOZE, ACTION_FIXED_DONE)
+    private const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
+    private const val SNOOZE_MINUTES = 15
+    private const val REQUEST_SNOOZE_BASE = 5_000_000
+
     private const val EXTRA_TASK_ID = "extra_task_id"
     private const val EXTRA_SLOT = "extra_slot"
 
@@ -71,7 +82,8 @@ object NabdaNotificationEngine {
         kind: NabdaChannels.Kind,
         notificationId: Int,
         title: String,
-        body: String
+        body: String,
+        actions: List<NotificationCompat.Action> = emptyList()
     ) {
         if (!hasNotificationPermission(context)) return
 
@@ -91,6 +103,7 @@ object NabdaNotificationEngine {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
+                .apply { actions.forEach(::addAction) }
                 .build()
         }
     }
@@ -127,7 +140,11 @@ object NabdaNotificationEngine {
                     NabdaChannels.Kind.CONTACTS,
                     REQUEST_CONTACT,
                     "صلة الرحم",
-                    "اليوم فرصة طيبة للاتصال بـ «${next.name}» والاطمئنان عليه."
+                    "اليوم فرصة طيبة للاتصال بـ «${next.name}» والاطمئنان عليه.",
+                    listOf(
+                        activityAction(context, REQUEST_CONTACT, "اتصال", dialIntent(next.phone)),
+                        activityAction(context, REQUEST_CONTACT + 1, "واتساب", whatsAppIntent(context, next.phone, next.name))
+                    )
                 )
                 // With rotation on, the next reminder moves on even if this one wasn't marked.
                 val settings = repository.observeUserSettings().first() ?: UserSettings()
@@ -173,12 +190,17 @@ object NabdaNotificationEngine {
                 val task = repository.observeTasks().first()
                     .firstOrNull { it.id == taskId && !it.isCompleted && it.reminderMinuteOfDay != null }
                     ?: return
+                val id = taskRequestCode(task.id)
                 postNotification(
                     context,
                     NabdaChannels.Kind.TASKS,
-                    taskRequestCode(task.id),
+                    id,
                     task.title,
-                    "حان وقت «${task.title}»."
+                    "حان وقت «${task.title}».",
+                    listOf(
+                        buttonAction(context, ACTION_TASK_DONE, id, task.id, "✓ تم"),
+                        buttonAction(context, ACTION_TASK_SNOOZE, id, task.id, "أجّل $SNOOZE_MINUTES د")
+                    )
                 )
             }
             ACTION_FIXED_TASK_REMINDER -> {
@@ -189,12 +211,14 @@ object NabdaNotificationEngine {
                 val alreadyDone = repository.observeFixedTaskCompletions().first()
                     .any { it.fixedTaskId == taskId && it.dayId == todayId }
                 if (alreadyDone) return
+                val id = requestCodeFor(task)
                 postNotification(
                     context,
                     NabdaChannels.Kind.FIXED_TASKS,
-                    requestCodeFor(task),
+                    id,
                     task.title,
-                    "حان وقت «${task.title}»."
+                    "حان وقت «${task.title}».",
+                    listOf(buttonAction(context, ACTION_FIXED_DONE, id, task.id, "✓ تم"))
                 )
             }
         }
@@ -300,6 +324,52 @@ object NabdaNotificationEngine {
             alarmManager?.cancel(taskPendingIntent(context, code, null))
         }
         prefs.edit().putStringSet(KEY_TASK_CODES, currentTaskCodes).apply()
+    }
+
+    /** A notification button handled by [NabdaNotificationReceiver] without opening the app. */
+    private fun buttonAction(context: Context, action: String, notificationId: Int, taskId: String, label: String) =
+        NotificationCompat.Action(
+            0,
+            label,
+            PendingIntent.getBroadcast(
+                context,
+                notificationId,
+                Intent(context, NabdaNotificationReceiver::class.java)
+                    .setAction(action)
+                    .putExtra(EXTRA_TASK_ID, taskId)
+                    .putExtra(EXTRA_NOTIFICATION_ID, notificationId),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        )
+
+    /** A notification button that opens another app (the dialer, WhatsApp). */
+    private fun activityAction(context: Context, requestCode: Int, label: String, intent: Intent) =
+        NotificationCompat.Action(
+            0,
+            label,
+            PendingIntent.getActivity(context, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        )
+
+    /** Does what a notification button asks, then clears that notification. */
+    suspend fun handleButton(context: Context, action: String, intent: Intent) {
+        val repository = RepositoryModule.provideNabdaRepository(context)
+        val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+        when (action) {
+            ACTION_TASK_DONE -> repository.toggleTaskCompleted(taskId, true)
+            ACTION_TASK_SNOOZE -> setAlarm(
+                context,
+                System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L,
+                taskPendingIntent(context, REQUEST_SNOOZE_BASE + (taskId.hashCode() and 0xFFFFF), taskId)
+            )
+            ACTION_FIXED_DONE -> {
+                val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
+                val done = repository.observeFixedTaskCompletions().first()
+                    .any { it.fixedTaskId == taskId && it.dayId == todayId }
+                if (!done) repository.toggleFixedTaskCompletion(taskId, todayId, currentlyCompleted = false)
+            }
+        }
+        androidx.core.app.NotificationManagerCompat.from(context)
+            .cancel(intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0))
     }
 
     private fun taskRequestCode(taskId: String): Int = REQUEST_TASK_BASE + (taskId.hashCode() and 0xFFFFF)

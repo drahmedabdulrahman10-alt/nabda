@@ -63,6 +63,8 @@ object FocusTimer {
     private const val REQUEST_ALARM = 9003
     const val ACTION_PHASE_END = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_FOCUS_PHASE_END"
     const val EXTRA_OPEN_FOCUS = "open_focus"
+    const val ACTION_PAUSE = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_FOCUS_PAUSE"
+    const val ACTION_RESUME = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_FOCUS_RESUME"
 
     private val _state = MutableStateFlow<FocusState?>(null)
     val state: StateFlow<FocusState?> = _state.asStateFlow()
@@ -299,17 +301,27 @@ object FocusTimer {
                 .setChronometerCountDown(true)
                 .setWhen(s.endsAt)
                 .setShowWhen(true)
+                .addAction(0, "إيقاف مؤقت", control(context, ACTION_PAUSE))
         } else {
             builder.setContentText(
                 if (s.phase == FocusPhase.READY) phaseLabel(s)
                 else "متوقف مؤقتًا • ${formatCountdown(s.remaining())} باقية"
             ).setShowWhen(false)
+            if (s.isPaused) builder.addAction(0, "استئناف", control(context, ACTION_RESUME))
         }
         try {
             manager.notify(NOTIFICATION_RUNNING, builder.build())
         } catch (ignored: SecurityException) {
         }
     }
+
+    /** A pause / resume button on the running notification, handled by [FocusReceiver]. */
+    private fun control(context: Context, action: String): PendingIntent = PendingIntent.getBroadcast(
+        context,
+        NOTIFICATION_RUNNING,
+        Intent(context, FocusReceiver::class.java).setAction(action),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
 
     private fun alert(context: Context, kind: NabdaChannels.Kind, title: String, text: String) {
         if (!NabdaNotificationEngine.hasNotificationPermission(context)) return
@@ -330,8 +342,13 @@ object FocusTimer {
 /** Receives the end of a focus or break phase. */
 class FocusReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (intent?.action != FocusTimer.ACTION_PHASE_END) return
         val app = context.applicationContext
+        when (intent?.action) {
+            FocusTimer.ACTION_PAUSE -> { FocusTimer.load(app); FocusTimer.pause(app); return }
+            FocusTimer.ACTION_RESUME -> { FocusTimer.load(app); FocusTimer.resume(app); return }
+            FocusTimer.ACTION_PHASE_END -> Unit
+            else -> return
+        }
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {

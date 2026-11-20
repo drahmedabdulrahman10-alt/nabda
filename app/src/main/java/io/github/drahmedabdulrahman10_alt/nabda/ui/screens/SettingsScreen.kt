@@ -255,227 +255,23 @@ fun SettingsScreen(
                                     }
                                 }
                             }
-                        }
-                    }
-                }
-
-                // 2. AI Assistant Configuration Card ("المساعد الذكي")
-                item {
-                    val isOpenRouter = draft.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER
-                    val activeApiKey = if (isOpenRouter) draft.openRouterApiKey else draft.geminiApiKey
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ai_settings_card"),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
-                        )
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "المساعد الذكي",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-
-                            Text(
-                                text = "اختر مزود الخدمة وأدخل مفتاح الخدمة لإضافة المهام بالصوت أو النص الذكي وترتيب أولوياتها تلقائياً",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-
-                            // Provider Selector (FilterChip Row)
-                            Text(
-                                text = "مزوّد خدمة الذكاء الاصطناعي:",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                FilterChip(
-                                    selected = !isOpenRouter,
-                                    onClick = {
-                                        val updatedModel = if (
-                                            draft.aiModelName.isBlank() ||
-                                            draft.aiModelName == AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL ||
-                                            draft.aiModelName == "openai/gpt-4o-mini"
-                                        ) {
-                                            AiTaskAssistantService.DEFAULT_GEMINI_MODEL
-                                        } else {
-                                            draft.aiModelName
-                                        }
-                                        draft = draft.copy(
-                                            aiProvider = AiTaskAssistantService.PROVIDER_GEMINI,
-                                            aiModelName = updatedModel
-                                        )
-                                    },
-                                    label = { Text("Gemini") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("provider_chip_gemini")
-                                )
-
-                                FilterChip(
-                                    selected = isOpenRouter,
-                                    onClick = {
-                                        val updatedModel = if (
-                                            draft.aiModelName.isBlank() ||
-                                            draft.aiModelName == AiTaskAssistantService.DEFAULT_GEMINI_MODEL
-                                        ) {
-                                            AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
-                                        } else {
-                                            draft.aiModelName
-                                        }
-                                        draft = draft.copy(
-                                            aiProvider = AiTaskAssistantService.PROVIDER_OPENROUTER,
-                                            aiModelName = updatedModel
-                                        )
-                                    },
-                                    label = { Text("OpenRouter") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("provider_chip_openrouter")
-                                )
-                            }
-
-                            // API Key Input with Visibility Toggle and Paste Button
-                            OutlinedTextField(
-                                value = activeApiKey,
-                                onValueChange = { newValue ->
-                                    draft = if (isOpenRouter) {
-                                        draft.copy(openRouterApiKey = newValue)
-                                    } else {
-                                        draft.copy(geminiApiKey = newValue)
-                                    }
-                                },
-                                label = {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("طيّ المهام المنجزة")
                                     Text(
-                                        if (isOpenRouter) {
-                                            "مفتاح OpenRouter"
-                                        } else {
-                                            "مفتاح Gemini"
-                                        }
+                                        text = "تُجمع تحت سطر «المنجزة» إذا زادت عن مهمتين",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
-                                },
-                                placeholder = {
-                                    Text(if (isOpenRouter) "sk-or-v1-..." else "AIzaSy...")
-                                },
-                                visualTransformation = if (showApiKey) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-                                // A password field, so the keyboard does not learn the key or suggest it elsewhere.
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                                trailingIcon = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { showApiKey = !showApiKey },
-                                            modifier = Modifier.testTag("toggle_api_key_visibility_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = if (showApiKey) {
-                                                    Icons.Default.VisibilityOff
-                                                } else {
-                                                    Icons.Default.Visibility
-                                                },
-                                                contentDescription = "إظهار أو إخفاء المفتاح"
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
-                                                if (clipText.isNotEmpty()) {
-                                                    draft = if (isOpenRouter) {
-                                                        draft.copy(openRouterApiKey = clipText)
-                                                    } else {
-                                                        draft.copy(geminiApiKey = clipText)
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.testTag("paste_api_key_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.ContentPaste,
-                                                contentDescription = "لصق المفتاح"
-                                            )
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("ai_api_key_input"),
-                                singleLine = true
-                            )
-
-                            // Model Name Input
-                            OutlinedTextField(
-                                value = draft.aiModelName,
-                                onValueChange = { draft = draft.copy(aiModelName = it) },
-                                label = { Text("اسم النموذج") },
-                                supportingText = {
-                                    Text(
-                                        if (isOpenRouter) {
-                                            "الافتراضي لـ OpenRouter: google/gemini-2.5-flash أو openai/gpt-4o-mini"
-                                        } else {
-                                            "الافتراضي لـ Gemini: gemini-2.5-flash"
-                                        }
-                                    )
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("ai_model_name_input"),
-                                singleLine = true
-                            )
-
-                            // Test Connection Button
-                            FilledTonalButton(
-                                onClick = { viewModel.testAiConnection(draft) },
-                                enabled = !isTestingAi,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("test_ai_connection_button"),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                if (isTestingAi) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("جارٍ اختبار الاتصال...")
-                                } else {
-                                    Icon(Icons.Default.Bolt, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("اختبار الاتصال بالذكاء الاصطناعي")
                                 }
+                                Switch(
+                                    checked = draft.foldDoneTasks,
+                                    onCheckedChange = { draft = draft.copy(foldDoneTasks = it) }
+                                )
                             }
                         }
                     }
@@ -723,6 +519,251 @@ fun SettingsScreen(
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text("تجربة تنبيه المهام اليومية الآن")
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // Last: the optional AI assistant ("المساعد الذكي"), folded
+                item {
+                    val isOpenRouter = draft.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER
+                    val activeApiKey = if (isOpenRouter) draft.openRouterApiKey else draft.geminiApiKey
+                    var aiOpen by rememberSaveable { mutableStateOf(false) }
+
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("ai_settings_card"),
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(
+                            width = 1.dp,
+                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Optional and needs a key, so it sits last and stays folded until opened.
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { aiOpen = !aiOpen }
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.AutoAwesome,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "المساعد الذكي (اختياري)",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    if (!aiOpen) {
+                                        Text(
+                                            text = if (activeApiKey.isBlank()) "مفتاح Gemini أو OpenRouter" else "مفعّل",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = if (aiOpen) "إخفاء" else "فتح",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+
+                            if (aiOpen) {
+                            Text(
+                                text = "اختر مزود الخدمة وأدخل مفتاح الخدمة لإضافة المهام بالصوت أو النص الذكي وترتيب أولوياتها تلقائياً",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+
+                            // Provider Selector (FilterChip Row)
+                            Text(
+                                text = "مزوّد خدمة الذكاء الاصطناعي:",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                FilterChip(
+                                    selected = !isOpenRouter,
+                                    onClick = {
+                                        val updatedModel = if (
+                                            draft.aiModelName.isBlank() ||
+                                            draft.aiModelName == AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL ||
+                                            draft.aiModelName == "openai/gpt-4o-mini"
+                                        ) {
+                                            AiTaskAssistantService.DEFAULT_GEMINI_MODEL
+                                        } else {
+                                            draft.aiModelName
+                                        }
+                                        draft = draft.copy(
+                                            aiProvider = AiTaskAssistantService.PROVIDER_GEMINI,
+                                            aiModelName = updatedModel
+                                        )
+                                    },
+                                    label = { Text("Gemini") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("provider_chip_gemini")
+                                )
+
+                                FilterChip(
+                                    selected = isOpenRouter,
+                                    onClick = {
+                                        val updatedModel = if (
+                                            draft.aiModelName.isBlank() ||
+                                            draft.aiModelName == AiTaskAssistantService.DEFAULT_GEMINI_MODEL
+                                        ) {
+                                            AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
+                                        } else {
+                                            draft.aiModelName
+                                        }
+                                        draft = draft.copy(
+                                            aiProvider = AiTaskAssistantService.PROVIDER_OPENROUTER,
+                                            aiModelName = updatedModel
+                                        )
+                                    },
+                                    label = { Text("OpenRouter") },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("provider_chip_openrouter")
+                                )
+                            }
+
+                            // API Key Input with Visibility Toggle and Paste Button
+                            OutlinedTextField(
+                                value = activeApiKey,
+                                onValueChange = { newValue ->
+                                    draft = if (isOpenRouter) {
+                                        draft.copy(openRouterApiKey = newValue)
+                                    } else {
+                                        draft.copy(geminiApiKey = newValue)
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        if (isOpenRouter) {
+                                            "مفتاح OpenRouter"
+                                        } else {
+                                            "مفتاح Gemini"
+                                        }
+                                    )
+                                },
+                                placeholder = {
+                                    Text(if (isOpenRouter) "sk-or-v1-..." else "AIzaSy...")
+                                },
+                                visualTransformation = if (showApiKey) {
+                                    VisualTransformation.None
+                                } else {
+                                    PasswordVisualTransformation()
+                                },
+                                // A password field, so the keyboard does not learn the key or suggest it elsewhere.
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                                trailingIcon = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(
+                                            onClick = { showApiKey = !showApiKey },
+                                            modifier = Modifier.testTag("toggle_api_key_visibility_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = if (showApiKey) {
+                                                    Icons.Default.VisibilityOff
+                                                } else {
+                                                    Icons.Default.Visibility
+                                                },
+                                                contentDescription = "إظهار أو إخفاء المفتاح"
+                                            )
+                                        }
+                                        IconButton(
+                                            onClick = {
+                                                val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
+                                                if (clipText.isNotEmpty()) {
+                                                    draft = if (isOpenRouter) {
+                                                        draft.copy(openRouterApiKey = clipText)
+                                                    } else {
+                                                        draft.copy(geminiApiKey = clipText)
+                                                    }
+                                                }
+                                            },
+                                            modifier = Modifier.testTag("paste_api_key_btn")
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.ContentPaste,
+                                                contentDescription = "لصق المفتاح"
+                                            )
+                                        }
+                                    }
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_api_key_input"),
+                                singleLine = true
+                            )
+
+                            // Model Name Input
+                            OutlinedTextField(
+                                value = draft.aiModelName,
+                                onValueChange = { draft = draft.copy(aiModelName = it) },
+                                label = { Text("اسم النموذج") },
+                                supportingText = {
+                                    Text(
+                                        if (isOpenRouter) {
+                                            "الافتراضي لـ OpenRouter: google/gemini-2.5-flash أو openai/gpt-4o-mini"
+                                        } else {
+                                            "الافتراضي لـ Gemini: gemini-2.5-flash"
+                                        }
+                                    )
+                                },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("ai_model_name_input"),
+                                singleLine = true
+                            )
+
+                            // Test Connection Button
+                            FilledTonalButton(
+                                onClick = { viewModel.testAiConnection(draft) },
+                                enabled = !isTestingAi,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("test_ai_connection_button"),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (isTestingAi) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(18.dp),
+                                        strokeWidth = 2.dp
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("جارٍ اختبار الاتصال...")
+                                } else {
+                                    Icon(Icons.Default.Bolt, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text("اختبار الاتصال بالذكاء الاصطناعي")
+                                }
+                            }
                             }
                         }
                     }

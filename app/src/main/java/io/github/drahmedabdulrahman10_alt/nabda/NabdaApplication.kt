@@ -14,6 +14,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -37,15 +38,34 @@ class NabdaApplication : Application() {
                 .distinctUntilChangedBy { listOf(it.soundMode, it.customSounds, it.loudFocus, it.loudTasks, it.loudQuotes, it.loudContacts, it.loudHabits) }
                 .collect { NabdaChannels.syncFromSettings(this@NabdaApplication, it) }
         }
+        val repository = RepositoryModule.provideNabdaRepository(this@NabdaApplication)
+        // Alarms only depend on the settings, the daily tasks and the open tasks that have a
+        // reminder, so ticking a plain task off does not set every alarm again.
         scope.launch {
-            val repository = RepositoryModule.provideNabdaRepository(this@NabdaApplication)
             combine(
                 repository.observeUserSettings(),
                 repository.observeFixedTasks(),
                 repository.observeTasks()
+                    .map { list ->
+                        list.filter { !it.isCompleted && it.reminderMinuteOfDay != null }
+                            .map { Triple(it.id, it.dayId, it.reminderMinuteOfDay) }
+                            .toSet()
+                    }
+                    .distinctUntilChanged()
             ) { _, _, _ -> }.collectLatest {
                 delay(500)
                 NabdaNotificationEngine.rescheduleAll(this@NabdaApplication)
+            }
+        }
+        // The widget shows today's tasks and daily tasks, and takes its colour from the settings.
+        scope.launch {
+            combine(
+                repository.observeUserSettings(),
+                repository.observeFixedTasks(),
+                repository.observeFixedTaskCompletions(),
+                repository.observeTasks()
+            ) { _, _, _, _ -> }.collectLatest {
+                delay(500)
                 TodayWidgetProvider.update(this@NabdaApplication)
             }
         }

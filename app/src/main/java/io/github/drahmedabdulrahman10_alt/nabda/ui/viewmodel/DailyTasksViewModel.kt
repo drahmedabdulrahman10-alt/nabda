@@ -74,7 +74,9 @@ data class DailyScreenData(
     val overdueTasks: List<DailyTask> = emptyList(),
     val overallProgressFraction: Float = 0f,
     val completedCount: Int = 0,
-    val totalCount: Int = 0
+    val totalCount: Int = 0,
+    /** Done tasks fold under one line (a setting, off by default). */
+    val foldDoneTasks: Boolean = false
 )
 
 class DailyTasksViewModel(
@@ -211,12 +213,17 @@ class DailyTasksViewModel(
 
     // --- Tasks ---
 
-    fun addTask(title: String, priority: TaskPriority) {
+    fun addTask(title: String, priority: TaskPriority, reminderMinuteOfDay: Int? = null) {
         if (title.isBlank()) return
         val dayId = _selectedDayId.value
         viewModelScope.launch {
-            if (repository.createTask(dayId, title.trim(), priority).isFailure) {
+            val id = repository.createTask(dayId, title.trim(), priority).getOrElse {
                 _statusBannerMessage.value = "تعذّر إضافة المهمة"
+                return@launch
+            }
+            // A reminder picked in the quick-add bar goes on right away.
+            if (reminderMinuteOfDay != null) {
+                repository.updateTaskDetails(id, title.trim(), priority, reminderMinuteOfDay)
             }
         }
     }
@@ -469,7 +476,8 @@ class DailyTasksViewModel(
             overdueTasks = overdue,
             overallProgressFraction = if (total > 0) completed.toFloat() / total else 0f,
             completedCount = completed,
-            totalCount = total
+            totalCount = total,
+            foldDoneTasks = userSettings.foldDoneTasks
         )
     }
 

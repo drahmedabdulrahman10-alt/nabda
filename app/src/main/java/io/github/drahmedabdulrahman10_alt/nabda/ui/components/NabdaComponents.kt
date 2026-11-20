@@ -62,17 +62,19 @@ fun ProgressRing(
     }
 }
 
+/** Opens the dialer on [phone] (the call itself is left to the user). */
+fun dialIntent(phone: String): Intent =
+    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${phone.trim()}")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
+
 fun launchPhoneDialer(context: Context, phone: String) {
     try {
-        val intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:${phone.trim()}")).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
+        context.startActivity(dialIntent(phone))
     } catch (ignored: Exception) {
     }
 }
 
-fun launchWhatsAppChat(context: Context, phone: String, name: String) {
+/** A WhatsApp chat with [phone], with a greeting to [name] ready to send. */
+fun whatsAppIntent(context: Context, phone: String, name: String): Intent {
     // wa.me needs the full international number in digits only, so local numbers are completed
     // with the country of the SIM (or of the device language when there is no SIM).
     val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
@@ -82,12 +84,14 @@ fun launchWhatsAppChat(context: Context, phone: String, name: String) {
     val e164 = android.telephony.PhoneNumberUtils.formatNumberToE164(phone, country) ?: phone
     val cleanPhone = e164.replace(Regex("[^0-9]"), "").removePrefix("00")
     val message = Uri.encode("السلام عليكم ورحمة الله وبركاته $name، كيف حالك؟ أحببت الاطمئنان عليك")
+    return Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$cleanPhone?text=$message")).apply {
+        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+    }
+}
+
+fun launchWhatsAppChat(context: Context, phone: String, name: String) {
     try {
-        val uri = Uri.parse("https://wa.me/$cleanPhone?text=$message")
-        val intent = Intent(Intent.ACTION_VIEW, uri).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK
-        }
-        context.startActivity(intent)
+        context.startActivity(whatsAppIntent(context, phone, name))
     } catch (ignored: Exception) {
     }
 }

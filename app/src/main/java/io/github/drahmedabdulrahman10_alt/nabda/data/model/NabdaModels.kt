@@ -126,6 +126,8 @@ data class UserSettings(
     /** Off: the evening reminder names the same relative until they are marked as contacted.
      *  On: each reminder moves on to the next relative. */
     val rotateContactsDaily: Boolean = false,
+    /** Today folds done tasks under "المنجزة (n)" when there are more than two. */
+    val foldDoneTasks: Boolean = false,
     val contactNotificationHour: Int = 19,
     val contactNotificationMinute: Int = 0,
     val contactRandomStartHour: Int = 19,

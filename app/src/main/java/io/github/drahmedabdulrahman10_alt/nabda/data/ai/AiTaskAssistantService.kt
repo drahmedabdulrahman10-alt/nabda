@@ -34,6 +34,29 @@ class AiTaskAssistantService {
         private const val SYSTEM_PROMPT =
             "أنت مساعد ذكي داخل تطبيق 'نبضة' لإدارة المهام. قم بتحليل النص التالي الذي أملاه المستخدم واستخرج منه قائمة المهام اليومية مع تحديد أولوية كل مهمة (HIGH أو MEDIUM أو LOW) بناءً على أهميتها وسياق الكلام. أخرج النتيجة بصيغة JSON فقط بدون أي نص إضافي أو علامات Markdown، بهذا الشكل:\n" +
                 "[{\"title\": \"عنوان المهمة\", \"priority\": \"HIGH\"}]"
+
+        private val SEPARATORS = Regex("[\\n•·؛;،,]+")
+        private val LEADING_MARK = Regex("^\\s*([-*–]|\\d+[.)-]|[٠-٩]+[.)-])\\s*")
+        private val HIGH_WORDS = listOf("ضروري", "عاجل", "مهم", "مهمة جدا", "مستعجل")
+        private val LOW_WORDS = listOf("لاحقا", "لاحقًا", "بعدين", "وقت الفراغ", "مش مستعجل", "غير مستعجل")
+
+        /**
+         * Splits a pasted or dictated list into tasks on the phone, without any AI service: one task
+         * per line, bullet, comma or semicolon, with «ضروري / عاجل» marking it «مهمة» and
+         * «بعدين / لاحقًا» marking it «لاحقًا».
+         */
+        fun splitLocally(text: String): List<ParsedTaskDto> =
+            text.split(SEPARATORS)
+                .map { it.replace(LEADING_MARK, "").trim() }
+                .filter { it.length >= 2 }
+                .map { title ->
+                    val priority = when {
+                        LOW_WORDS.any { it in title } -> TaskPriority.LOW
+                        HIGH_WORDS.any { it in title } -> TaskPriority.HIGH
+                        else -> TaskPriority.MEDIUM
+                    }
+                    ParsedTaskDto(title.take(300), priority)
+                }
     }
 
     /**
@@ -56,9 +79,10 @@ class AiTaskAssistantService {
         }
 
         if (apiKey.isEmpty()) {
-            val providerName = if (provider == PROVIDER_OPENROUTER) "OpenRouter" else "Gemini"
-            return@withContext Result.failure(
-                IllegalStateException("مفتاح الخدمة لـ $providerName غير مُدخل. يرجى إضافته من شاشة الإعدادات أولاً.")
+            // No key: split the text on the phone instead of stopping with an error.
+            val local = splitLocally(cleanInput)
+            return@withContext if (local.isNotEmpty()) Result.success(local) else Result.failure(
+                IllegalArgumentException("لم أجد مهام في النص. اكتب كل مهمة في سطر.")
             )
         }
 

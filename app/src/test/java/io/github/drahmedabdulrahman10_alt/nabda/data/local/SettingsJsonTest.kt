@@ -22,6 +22,7 @@ class SettingsJsonTest {
             contactNotificationsEnabled = false,
             useRandomTimeForContacts = true,
             rotateContactsDaily = true,
+            foldDoneTasks = true,
             contactNotificationHour = 21,
             contactNotificationMinute = 15,
             contactRandomStartHour = 18,

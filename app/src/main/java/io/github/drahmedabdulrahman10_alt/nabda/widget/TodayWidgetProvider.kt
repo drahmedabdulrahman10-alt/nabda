@@ -36,9 +36,11 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * Home-screen widget with today's tasks. Tapping a task marks it done (or not done again);
- * unfinished tasks come first, finished ones follow struck through. The + button opens the app on
- * the quick-add field and the header opens the app. Plain RemoteViews, so no extra library.
+ * Home-screen widget with today's tasks. Tapping a task's circle marks it done (or not done
+ * again); tapping its name opens the app, so scrolling past cannot tick anything by mistake.
+ * Unfinished tasks come first, then daily tasks not done yet (↻) while rows are left, then
+ * finished ones struck through. The + button opens the app on the quick-add field. Plain
+ * RemoteViews, so no extra library.
  */
 class TodayWidgetProvider : AppWidgetProvider() {
 
@@ -51,7 +53,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
             runAsync { update(context.applicationContext) }
             return
         }
-        if (intent.action != ACTION_TOGGLE_TASK) {
+        if (intent.action != ACTION_TOGGLE_TASK && intent.action != ACTION_TOGGLE_FIXED) {
             super.onReceive(context, intent)
             return
         }
@@ -59,8 +61,16 @@ class TodayWidgetProvider : AppWidgetProvider() {
         val appContext = context.applicationContext
         runAsync {
             val repository = RepositoryModule.provideNabdaRepository(appContext)
-            val task = repository.observeTasks().first().firstOrNull { it.id == taskId }
-            if (task != null) repository.toggleTaskCompleted(task.id, !task.isCompleted)
+            if (intent.action == ACTION_TOGGLE_FIXED) {
+                // A daily task is only shown while not done today, so this marks it done.
+                val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
+                val done = repository.observeFixedTaskCompletions().first()
+                    .any { it.fixedTaskId == taskId && it.dayId == todayId }
+                repository.toggleFixedTaskCompletion(taskId, todayId, currentlyCompleted = done)
+            } else {
+                val task = repository.observeTasks().first().firstOrNull { it.id == taskId }
+                if (task != null) repository.toggleTaskCompleted(task.id, !task.isCompleted)
+            }
             update(appContext)
         }
     }
@@ -79,6 +89,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
     companion object {
         const val ACTION_QUICK_ADD = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_QUICK_ADD"
         private const val ACTION_TOGGLE_TASK = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_TOGGLE"
+        private const val ACTION_TOGGLE_FIXED = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_TOGGLE_FIXED"
         private const val EXTRA_TASK_ID = "task_id"
         private const val ACTION_MIDNIGHT = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_MIDNIGHT"
         private const val REQUEST_MIDNIGHT = 4001
@@ -101,17 +112,23 @@ class TodayWidgetProvider : AppWidgetProvider() {
             NabdaNotificationEngine.setAlarm(context, next.timeInMillis, pending)
         }
 
-        /** One widget line: the tappable row, the task text and the tag/time beside it. */
-        private class Row(val row: Int, val text: Int, val tag: Int, val dot: Int)
+        /** One widget line: the row, its ○ / ✓ (the only part that marks done), the text and tag/time. */
+        private class Row(val row: Int, val check: Int, val text: Int, val tag: Int, val dot: Int)
 
         private val rows = listOf(
-            Row(R.id.widget_row_1, R.id.widget_task_1, R.id.widget_tag_1, R.id.widget_dot_1),
-            Row(R.id.widget_row_2, R.id.widget_task_2, R.id.widget_tag_2, R.id.widget_dot_2),
-            Row(R.id.widget_row_3, R.id.widget_task_3, R.id.widget_tag_3, R.id.widget_dot_3),
-            Row(R.id.widget_row_4, R.id.widget_task_4, R.id.widget_tag_4, R.id.widget_dot_4),
-            Row(R.id.widget_row_5, R.id.widget_task_5, R.id.widget_tag_5, R.id.widget_dot_5),
-            Row(R.id.widget_row_6, R.id.widget_task_6, R.id.widget_tag_6, R.id.widget_dot_6)
+            Row(R.id.widget_row_1, R.id.widget_check_1, R.id.widget_task_1, R.id.widget_tag_1, R.id.widget_dot_1),
+            Row(R.id.widget_row_2, R.id.widget_check_2, R.id.widget_task_2, R.id.widget_tag_2, R.id.widget_dot_2),
+            Row(R.id.widget_row_3, R.id.widget_check_3, R.id.widget_task_3, R.id.widget_tag_3, R.id.widget_dot_3),
+            Row(R.id.widget_row_4, R.id.widget_check_4, R.id.widget_task_4, R.id.widget_tag_4, R.id.widget_dot_4),
+            Row(R.id.widget_row_5, R.id.widget_check_5, R.id.widget_task_5, R.id.widget_tag_5, R.id.widget_dot_5),
+            Row(R.id.widget_row_6, R.id.widget_check_6, R.id.widget_task_6, R.id.widget_tag_6, R.id.widget_dot_6)
         )
+
+        /** What a widget line shows: a task of today, or a daily task not done yet today (↻). */
+        private sealed interface Line {
+            class Task(val task: DailyTask) : Line
+            class Daily(val id: String, val title: String) : Line
+        }
 
         /** Redraws every placed widget from the current data. Cheap no-op when none is placed. */
         suspend fun update(context: Context) {
@@ -122,46 +139,73 @@ class TodayWidgetProvider : AppWidgetProvider() {
 
             val now = Date()
             val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, now)
-            val tasks = RepositoryModule.provideNabdaRepository(context)
-                .observeTasks().first()
+            val repository = RepositoryModule.provideNabdaRepository(context)
+            val tasks = repository.observeTasks().first()
                 .filter { it.dayId == todayId }
                 .sortedWith(DailyTaskDayOrder)
+            val doneDaily = repository.observeFixedTaskCompletions().first()
+                .filter { it.dayId == todayId }
+                .mapTo(HashSet()) { it.fixedTaskId }
+            val daily = repository.observeFixedTasks().first()
+                .filter { it.isActive && it.isScheduledOn(now) }
+                .sortedBy { it.order }
             val remaining = tasks.filterNot { it.isCompleted }
-            val done = tasks.size - remaining.size
-            // Unfinished first, then finished, so the rows that matter are never pushed out.
-            val shown = remaining + tasks.filter { it.isCompleted }
+            val openDaily = daily.filterNot { it.id in doneDaily }
+            // Progress counts the daily tasks too, like the ring in the app.
+            val total = tasks.size + daily.size
+            val done = (tasks.size - remaining.size) + (daily.size - openDaily.size)
+            // Unfinished tasks first, then unfinished daily tasks, then finished tasks.
+            val shown: List<Line> = remaining.map { Line.Task(it) } +
+                openDaily.map { Line.Daily(it.id, it.title) } +
+                tasks.filter { it.isCompleted }.map { Line.Task(it) }
+            val unfinished = remaining.size + openDaily.size
 
             val views = RemoteViews(context.packageName, R.layout.widget_today)
             val date = ArabicCalendarUtils.formatGregorianArabic(now)
             views.setTextViewText(
                 R.id.widget_subtitle,
-                if (tasks.isEmpty()) date else "$date • $done من ${tasks.size}"
+                if (total == 0) date else "$date • $done من $total"
             )
 
             val textColor = context.getColor(R.color.widget_text)
             val secondary = context.getColor(R.color.widget_text_secondary)
-            val hiddenUnfinished = remaining.size - rows.size
+            val hiddenUnfinished = unfinished - rows.size
+            val open = openApp(context, requestCode = 0, action = null)
             rows.forEachIndexed { index, row ->
-                val task = shown.getOrNull(index)
+                val line = shown.getOrNull(index)
                 when {
                     index == rows.lastIndex && hiddenUnfinished > 0 -> {
                         // More unfinished tasks than rows: the last row opens the app instead.
+                        views.setTextViewText(row.check, "")
                         views.setTextViewText(row.text, "و${tasksLabel(hiddenUnfinished + 1)} أخرى…")
                         views.setTextColor(row.text, secondary)
                         views.setViewVisibility(row.tag, View.GONE)
                         views.setViewVisibility(row.dot, View.GONE)
                         views.setViewVisibility(row.row, View.VISIBLE)
-                        views.setOnClickPendingIntent(row.row, openApp(context, requestCode = 0, action = null))
+                        views.setOnClickPendingIntent(row.check, open)
+                        views.setOnClickPendingIntent(row.text, open)
                     }
-                    task != null -> {
-                        bindTask(context, views, row, task, textColor, secondary)
+                    line is Line.Task -> {
+                        bindTask(context, views, row, line.task, textColor, secondary)
                         views.setViewVisibility(row.row, View.VISIBLE)
-                        views.setOnClickPendingIntent(row.row, toggle(context, requestCode = 100 + index, taskId = task.id))
+                        views.setOnClickPendingIntent(row.check, toggle(context, 100 + index, ACTION_TOGGLE_TASK, line.task.id))
+                        views.setOnClickPendingIntent(row.text, open)
+                    }
+                    line is Line.Daily -> {
+                        views.setTextViewText(row.check, "○")
+                        views.setTextColor(row.check, textColor)
+                        views.setTextViewText(row.text, "↻  ${line.title}")
+                        views.setTextColor(row.text, textColor)
+                        views.setViewVisibility(row.tag, View.GONE)
+                        views.setViewVisibility(row.dot, View.GONE)
+                        views.setViewVisibility(row.row, View.VISIBLE)
+                        views.setOnClickPendingIntent(row.check, toggle(context, 100 + index, ACTION_TOGGLE_FIXED, line.id))
+                        views.setOnClickPendingIntent(row.text, open)
                     }
                     else -> views.setViewVisibility(row.row, View.GONE)
                 }
             }
-            views.setViewVisibility(R.id.widget_empty, if (tasks.isEmpty()) View.VISIBLE else View.GONE)
+            views.setViewVisibility(R.id.widget_empty, if (shown.isEmpty()) View.VISIBLE else View.GONE)
 
             views.setOnClickPendingIntent(R.id.widget_root, openApp(context, requestCode = 0, action = null))
             views.setOnClickPendingIntent(R.id.widget_add, openApp(context, requestCode = 1, action = ACTION_QUICK_ADD))
@@ -175,17 +219,19 @@ class TodayWidgetProvider : AppWidgetProvider() {
          */
         private fun bindTask(context: Context, views: RemoteViews, row: Row, task: DailyTask, textColor: Int, secondary: Int) {
             if (task.isCompleted) {
-                val line = SpannableStringBuilder("✓  ")
-                val start = line.length
-                line.append(task.title)
-                line.setSpan(StrikethroughSpan(), start, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                val line = SpannableStringBuilder(task.title)
+                line.setSpan(StrikethroughSpan(), 0, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                views.setTextViewText(row.check, "✓")
+                views.setTextColor(row.check, secondary)
                 views.setTextViewText(row.text, line)
                 views.setTextColor(row.text, secondary)
                 views.setViewVisibility(row.tag, View.GONE)
                 views.setViewVisibility(row.dot, View.GONE)
                 return
             }
-            views.setTextViewText(row.text, "○  ${task.title}")
+            views.setTextViewText(row.check, "○")
+            views.setTextColor(row.check, textColor)
+            views.setTextViewText(row.text, task.title)
             views.setTextColor(row.text, textColor)
             views.setImageViewResource(
                 row.dot,
@@ -237,12 +283,12 @@ class TodayWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_add, "setColorFilter", colors.onPrimary.toArgb())
         }
 
-        private fun toggle(context: Context, requestCode: Int, taskId: String): PendingIntent =
+        private fun toggle(context: Context, requestCode: Int, action: String, taskId: String): PendingIntent =
             PendingIntent.getBroadcast(
                 context,
                 requestCode,
                 Intent(context, TodayWidgetProvider::class.java).apply {
-                    action = ACTION_TOGGLE_TASK
+                    this.action = action
                     putExtra(EXTRA_TASK_ID, taskId)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
