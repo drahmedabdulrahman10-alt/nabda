@@ -176,6 +176,11 @@ class AiTaskAssistantService {
                 "generationConfig",
                 JSONObject().apply {
                     put("temperature", 0.2)
+                    // Gemini 3 models think at "medium" unless told otherwise, which can outlast the
+                    // timeout; splitting a list into tasks needs little thought.
+                    if (cleanModel.startsWith("gemini-3")) {
+                        put("thinkingConfig", JSONObject().put("thinkingLevel", "low"))
+                    }
                 }
             )
         }
@@ -232,6 +237,7 @@ class AiTaskAssistantService {
             put("model", model.trim())
             put("messages", messages)
             put("temperature", 0.2)
+            if (model.trim().startsWith("google/gemini-3")) put("reasoning", JSONObject().put("effort", "low"))
         }
 
         val responseStr = executeJsonPost(
@@ -263,7 +269,7 @@ class AiTaskAssistantService {
         val connection = (url.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20000
-            readTimeout = 25000
+            readTimeout = 60000
             doInput = true
             doOutput = true
             headers.forEach { (k, v) -> setRequestProperty(k, v) }
