@@ -217,7 +217,14 @@ object SettingsJson {
             aiProvider = o.optString("aiProvider", d.aiProvider),
             geminiApiKey = SecretBox.decrypt(o.optString("geminiApiKey", "")),
             openRouterApiKey = SecretBox.decrypt(o.optString("openRouterApiKey", "")),
-            aiModelName = o.optString("aiModelName", d.aiModelName)
+            // A retired default model (no longer answered by Google) moves to the current one.
+            aiModelName = o.optString("aiModelName", d.aiModelName).let { name ->
+                when {
+                    name !in AiTaskAssistantService.RETIRED_MODELS -> name
+                    name.startsWith("google/") -> AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
+                    else -> AiTaskAssistantService.DEFAULT_GEMINI_MODEL
+                }
+            }
         )
     }
 }

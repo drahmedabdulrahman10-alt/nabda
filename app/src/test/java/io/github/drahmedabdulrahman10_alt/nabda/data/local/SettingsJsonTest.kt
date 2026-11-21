@@ -53,9 +53,20 @@ class SettingsJsonTest {
     @Test
     fun emptyModel_takesTheProvidersDefault() {
         val openRouter = SettingsJson.fromJson(SettingsJson.toJson(defaults.copy(aiProvider = "OPENROUTER", aiModelName = " ")))
-        assertEquals("google/gemini-2.5-flash", openRouter.aiModelName)
+        assertEquals("google/gemini-3.8-flash", openRouter.aiModelName)
         val gemini = SettingsJson.fromJson(SettingsJson.toJson(defaults.copy(aiProvider = "GEMINI", aiModelName = "")))
-        assertEquals("gemini-2.5-flash", gemini.aiModelName)
+        assertEquals("gemini-3.8-flash", gemini.aiModelName)
+    }
+
+    @Test
+    fun retiredModel_movesToTheCurrentDefault() {
+        assertEquals("gemini-3.8-flash", SettingsJson.fromJson("{\"aiModelName\":\"gemini-2.5-flash\"}").aiModelName)
+        assertEquals(
+            "google/gemini-3.8-flash",
+            SettingsJson.fromJson("{\"aiProvider\":\"OPENROUTER\",\"aiModelName\":\"google/gemini-2.5-flash\"}").aiModelName
+        )
+        // A model the user chose stays as it is.
+        assertEquals("gemini-4-hydrogen", SettingsJson.fromJson("{\"aiModelName\":\"gemini-4-hydrogen\"}").aiModelName)
     }
 
     @Test

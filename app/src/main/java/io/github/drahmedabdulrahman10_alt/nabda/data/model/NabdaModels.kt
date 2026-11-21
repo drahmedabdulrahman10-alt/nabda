@@ -150,7 +150,7 @@ data class UserSettings(
     val aiProvider: String = "GEMINI",
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",
-    val aiModelName: String = "gemini-2.5-flash",
+    val aiModelName: String = "gemini-3.8-flash",
 ) {
     fun normalizedProvider(): String {
         return if (aiProvider.equals("OPENROUTER", ignoreCase = true)) "OPENROUTER" else "GEMINI"

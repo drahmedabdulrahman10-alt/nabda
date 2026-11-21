@@ -730,9 +730,9 @@ fun SettingsScreen(
                                 supportingText = {
                                     Text(
                                         if (isOpenRouter) {
-                                            "الافتراضي لـ OpenRouter: google/gemini-2.5-flash أو openai/gpt-4o-mini"
+                                            "الافتراضي لـ OpenRouter: ${AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL} أو openai/gpt-4o-mini"
                                         } else {
-                                            "الافتراضي لـ Gemini: gemini-2.5-flash"
+                                            "الافتراضي لـ Gemini: ${AiTaskAssistantService.DEFAULT_GEMINI_MODEL}"
                                         }
                                     )
                                 },

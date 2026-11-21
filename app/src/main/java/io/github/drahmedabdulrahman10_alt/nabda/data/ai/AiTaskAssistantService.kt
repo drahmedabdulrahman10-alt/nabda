@@ -28,8 +28,11 @@ class AiTaskAssistantService {
         const val PROVIDER_GEMINI = "GEMINI"
         const val PROVIDER_OPENROUTER = "OPENROUTER"
 
-        const val DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
-        const val DEFAULT_OPENROUTER_MODEL = "google/gemini-2.5-flash"
+        const val DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+        const val DEFAULT_OPENROUTER_MODEL = "google/gemini-3.8-flash"
+
+        /** Earlier defaults that Google has retired; settings that still hold one move to today's default. */
+        val RETIRED_MODELS = setOf("gemini-2.5-flash", "google/gemini-2.5-flash")
 
         private const val SYSTEM_PROMPT =
             "أنت مساعد ذكي داخل تطبيق 'نبضة' لإدارة المهام. قم بتحليل النص التالي الذي أملاه المستخدم واستخرج منه قائمة المهام اليومية مع تحديد أولوية كل مهمة (HIGH أو MEDIUM أو LOW) بناءً على أهميتها وسياق الكلام. أخرج النتيجة بصيغة JSON فقط بدون أي نص إضافي أو علامات Markdown، بهذا الشكل:\n" +
