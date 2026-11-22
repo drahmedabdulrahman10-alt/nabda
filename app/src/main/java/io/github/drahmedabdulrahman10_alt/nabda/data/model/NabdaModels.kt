@@ -108,6 +108,9 @@ data class Quote(
     val createdAt: Timestamp? = null,
 )
 
+const val DEFAULT_WHATSAPP_MESSAGE =
+    "السلام عليكم ورحمة الله وبركاته {الاسم}، كيف حالك؟ أحببت الاطمئنان عليك"
+
 data class UserSettings(
     val id: String = "",
     val userId: String = "",
@@ -151,6 +154,27 @@ data class UserSettings(
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",
     val aiModelName: String = "gemini-3.8-flash",
+    val whatsAppMessage: String = DEFAULT_WHATSAPP_MESSAGE,
+    val prayerLat: Double? = null,
+    val prayerLon: Double? = null,
+    val prayerPlaceName: String = "",
+    val prayerMethod: String = "EGYPT",
+    val asrMadhab: String = "SHAFII",
+    val prayerRemindersEnabled: Boolean = false,
+    val prayerEnabledMask: Int = 31,
+    val prayerLeadMinutes: Int = 0,
+    val loudPrayer: Boolean = true,
+    val salawatEnabled: Boolean = false,
+    val salawatIntervalMinutes: Int = 30,
+    val salawatStartMinute: Int = 8 * 60,
+    val salawatEndMinute: Int = 22 * 60,
+    val morningAzkarEnabled: Boolean = false,
+    val eveningAzkarEnabled: Boolean = false,
+    val morningAzkarAfterFajrMinutes: Int = 20,
+    val eveningAzkarAfterAsrMinutes: Int = 20,
+    val azkarAsDailyTasks: Boolean = false,
+    val morningAzkarTaskId: String = "",
+    val eveningAzkarTaskId: String = "",
 ) {
     fun normalizedProvider(): String {
         return if (aiProvider.equals("OPENROUTER", ignoreCase = true)) "OPENROUTER" else "GEMINI"

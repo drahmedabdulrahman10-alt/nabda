@@ -35,14 +35,17 @@ object NabdaChannels {
         FIXED_TASKS("fixed_task_reminders", "مواعيد المهام اليومية", R.raw.sound_task_bell, true),
         TASKS("task_reminders", "تذكير المهام", R.raw.sound_task_bell, true),
         FOCUS_END("focus_end", "انتهاء جلسة التركيز", R.raw.sound_focus_end, true),
-        BREAK_END("break_end", "انتهاء الراحة", R.raw.sound_break_end, true);
+        BREAK_END("break_end", "انتهاء الراحة", R.raw.sound_break_end, true),
+        PRAYER("prayer", "الصلاة", R.raw.sound_task_bell, true),
+        SALAWAT("salawat", "الصلاة على النبي ﷺ", R.raw.sound_gentle, false),
+        AZKAR("azkar", "الأذكار", R.raw.sound_gentle, true);
 
         /** The kind whose sound choice this one follows (daily-task times share the task reminder sound). */
         val soundOwner: Kind get() = if (this == FIXED_TASKS) TASKS else this
     }
 
     /** Kinds shown in settings for choosing a sound, in display order. */
-    val choosable = listOf(Kind.FOCUS_END, Kind.BREAK_END, Kind.TASKS, Kind.HABITS, Kind.QUOTES, Kind.CONTACTS)
+    val choosable = listOf(Kind.FOCUS_END, Kind.BREAK_END, Kind.TASKS, Kind.PRAYER, Kind.HABITS, Kind.QUOTES, Kind.CONTACTS)
 
     private const val PREFS = "nabda_sound"
     private const val KEY_MODE = "mode"
@@ -73,8 +76,10 @@ object NabdaChannels {
     /** The channel to post on for a kind, following the user's choices. */
     fun resolve(context: Context, kind: Kind): String = channelId(context, kind, isLoud(context, kind))
 
-    fun isLoud(context: Context, kind: Kind): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, kind.high)
+    fun isLoud(context: Context, kind: Kind): Boolean {
+        if (kind == Kind.SALAWAT) return false
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, kind.high)
+    }
 
     /** Copies the sound choices from the settings, where the user changes them, and updates the channels. */
     fun syncFromSettings(context: Context, s: UserSettings) {
@@ -86,6 +91,9 @@ object NabdaChannels {
             .putBoolean(Kind.TASKS.name, s.loudTasks)
             .putBoolean(Kind.FOCUS_END.name, s.loudFocus)
             .putBoolean(Kind.BREAK_END.name, s.loudFocus)
+            .putBoolean(Kind.PRAYER.name, s.loudPrayer)
+            .putBoolean(Kind.SALAWAT.name, false)
+            .putBoolean(Kind.AZKAR.name, s.loudPrayer)
             .putString(KEY_MODE, s.soundMode)
         choosable.forEach { kind -> edit.putString("sound_${kind.name}", s.customSounds[kind.name].orEmpty()) }
         edit.commit()

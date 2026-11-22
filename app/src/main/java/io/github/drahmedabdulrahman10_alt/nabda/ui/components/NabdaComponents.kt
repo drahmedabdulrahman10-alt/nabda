@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DEFAULT_WHATSAPP_MESSAGE
 
 /**
  * Circular progress ring displaying completion percentage.
@@ -73,8 +74,19 @@ fun launchPhoneDialer(context: Context, phone: String) {
     }
 }
 
+/** Fills a WhatsApp greeting [template] (falling back to the default when blank) with [name]. */
+fun fillWhatsAppMessage(template: String, name: String): String {
+    val base = template.ifBlank { DEFAULT_WHATSAPP_MESSAGE }
+    return base.replace("{الاسم}", name.trim())
+}
+
 /** A WhatsApp chat with [phone], with a greeting to [name] ready to send. */
-fun whatsAppIntent(context: Context, phone: String, name: String): Intent {
+fun whatsAppIntent(
+    context: Context,
+    phone: String,
+    name: String,
+    template: String = DEFAULT_WHATSAPP_MESSAGE
+): Intent {
     // wa.me needs the full international number in digits only, so local numbers are completed
     // with the country of the SIM (or of the device language when there is no SIM).
     val telephony = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
@@ -83,15 +95,20 @@ fun whatsAppIntent(context: Context, phone: String, name: String): Intent {
         ?: java.util.Locale.getDefault().country).uppercase()
     val e164 = android.telephony.PhoneNumberUtils.formatNumberToE164(phone, country) ?: phone
     val cleanPhone = e164.replace(Regex("[^0-9]"), "").removePrefix("00")
-    val message = Uri.encode("السلام عليكم ورحمة الله وبركاته $name، كيف حالك؟ أحببت الاطمئنان عليك")
+    val message = Uri.encode(fillWhatsAppMessage(template, name))
     return Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$cleanPhone?text=$message")).apply {
         flags = Intent.FLAG_ACTIVITY_NEW_TASK
     }
 }
 
-fun launchWhatsAppChat(context: Context, phone: String, name: String) {
+fun launchWhatsAppChat(
+    context: Context,
+    phone: String,
+    name: String,
+    template: String = DEFAULT_WHATSAPP_MESSAGE
+) {
     try {
-        context.startActivity(whatsAppIntent(context, phone, name))
+        context.startActivity(whatsAppIntent(context, phone, name, template))
     } catch (ignored: Exception) {
     }
 }

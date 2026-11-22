@@ -1,6 +1,12 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
+import io.github.drahmedabdulrahman10_alt.nabda.util.AsrMadhab
+import io.github.drahmedabdulrahman10_alt.nabda.util.Prayer
+import io.github.drahmedabdulrahman10_alt.nabda.util.PrayerMethod
+import io.github.drahmedabdulrahman10_alt.nabda.util.calculatePrayerTimes
 import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.minutesLabel
+import io.github.drahmedabdulrahman10_alt.nabda.util.nextSalawatTriggerMillis
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.dialIntent
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.whatsAppIntent
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
@@ -21,8 +27,11 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
+import java.util.TimeZone
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -41,30 +50,55 @@ object NabdaNotificationEngine {
     const val ACTION_HABIT_CHECK = "$PREFIX.ACTION_HABIT_CHECK"
     const val ACTION_FIXED_TASK_REMINDER = "$PREFIX.ACTION_FIXED_TASK_REMINDER"
     const val ACTION_TASK_REMINDER = "$PREFIX.ACTION_TASK_REMINDER"
+    const val ACTION_PRAYER_REMINDER = "$PREFIX.ACTION_PRAYER_REMINDER"
+    const val ACTION_SALAWAT_REMINDER = "$PREFIX.ACTION_SALAWAT_REMINDER"
+    const val ACTION_AZKAR_REMINDER = "$PREFIX.ACTION_AZKAR_REMINDER"
 
     val reminderActions = setOf(
         ACTION_DAILY_QUOTE,
         ACTION_DAILY_CONTACT,
         ACTION_HABIT_CHECK,
         ACTION_FIXED_TASK_REMINDER,
-        ACTION_TASK_REMINDER
+        ACTION_TASK_REMINDER,
+        ACTION_PRAYER_REMINDER,
+        ACTION_SALAWAT_REMINDER,
+        ACTION_AZKAR_REMINDER
     )
 
     // Buttons on the notifications themselves (handled without opening the app).
     const val ACTION_TASK_DONE = "$PREFIX.ACTION_TASK_DONE"
     const val ACTION_TASK_SNOOZE = "$PREFIX.ACTION_TASK_SNOOZE"
     const val ACTION_FIXED_DONE = "$PREFIX.ACTION_FIXED_DONE"
-    val buttonActions = setOf(ACTION_TASK_DONE, ACTION_TASK_SNOOZE, ACTION_FIXED_DONE)
+    const val ACTION_AZKAR_DISMISS = "$PREFIX.ACTION_AZKAR_DISMISS"
+    const val ACTION_AZKAR_SNOOZE = "$PREFIX.ACTION_AZKAR_SNOOZE"
+    val buttonActions = setOf(
+        ACTION_TASK_DONE,
+        ACTION_TASK_SNOOZE,
+        ACTION_FIXED_DONE,
+        ACTION_AZKAR_DISMISS,
+        ACTION_AZKAR_SNOOZE
+    )
     private const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
     private const val SNOOZE_MINUTES = 15
     private const val REQUEST_SNOOZE_BASE = 5_000_000
 
     private const val EXTRA_TASK_ID = "extra_task_id"
     private const val EXTRA_SLOT = "extra_slot"
+    private const val EXTRA_PRAYER = "extra_prayer"
+    private const val EXTRA_AZKAR_TYPE = "extra_azkar_type"
+    private const val EXTRA_TRIGGER_AT = "extra_trigger_at"
+    private const val AZKAR_MORNING = "morning"
+    private const val AZKAR_EVENING = "evening"
 
     const val REQUEST_QUOTE = 1001
     const val REQUEST_CONTACT = 1002
     const val REQUEST_HABIT_CHECK = 1003
+    private const val REQUEST_PRAYER_BASE = 1100
+    const val REQUEST_SALAWAT = 1110
+    const val REQUEST_AZKAR_MORNING = 1120
+    const val REQUEST_AZKAR_EVENING = 1121
+    private const val REQUEST_AZKAR_SNOOZE_MORNING = 1122
+    private const val REQUEST_AZKAR_SNOOZE_EVENING = 1123
     private const val REQUEST_FIXED_BASE = 2000
     private const val REQUEST_TASK_BASE = 3_000_000
 
@@ -83,7 +117,9 @@ object NabdaNotificationEngine {
         notificationId: Int,
         title: String,
         body: String,
-        actions: List<NotificationCompat.Action> = emptyList()
+        actions: List<NotificationCompat.Action> = emptyList(),
+        timeoutAfterMs: Long? = null,
+        onlyAlertOnce: Boolean = false
     ) {
         if (!hasNotificationPermission(context)) return
 
@@ -103,7 +139,11 @@ object NabdaNotificationEngine {
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setContentIntent(openApp)
                 .setAutoCancel(true)
-                .apply { actions.forEach(::addAction) }
+                .setOnlyAlertOnce(onlyAlertOnce)
+                .apply {
+                    if (timeoutAfterMs != null) setTimeoutAfter(timeoutAfterMs)
+                    actions.forEach(::addAction)
+                }
                 .build()
         }
     }
@@ -135,6 +175,7 @@ object NabdaNotificationEngine {
                     .filter { it.isActive && !it.isPinned }
                     .minByOrNull { it.lastSuggested?.millis ?: 0L }
                     ?: return
+                val settings = repository.observeUserSettings().first() ?: UserSettings()
                 postNotification(
                     context,
                     NabdaChannels.Kind.CONTACTS,
@@ -143,11 +184,15 @@ object NabdaNotificationEngine {
                     "اليوم فرصة طيبة للاتصال بـ «${next.name}» والاطمئنان عليه.",
                     listOf(
                         activityAction(context, REQUEST_CONTACT, "اتصال", dialIntent(next.phone)),
-                        activityAction(context, REQUEST_CONTACT + 1, "واتساب", whatsAppIntent(context, next.phone, next.name))
+                        activityAction(
+                            context,
+                            REQUEST_CONTACT + 1,
+                            "واتساب",
+                            whatsAppIntent(context, next.phone, next.name, settings.whatsAppMessage)
+                        )
                     )
                 )
                 // With rotation on, the next reminder moves on even if this one wasn't marked.
-                val settings = repository.observeUserSettings().first() ?: UserSettings()
                 if (settings.rotateContactsDaily && hasNotificationPermission(context)) {
                     repository.markContactSuggestedOrContacted(next.id)
                 }
@@ -219,6 +264,78 @@ object NabdaNotificationEngine {
                     task.title,
                     "حان وقت «${task.title}».",
                     listOf(buttonAction(context, ACTION_FIXED_DONE, id, task.id, "✓ تم"))
+                )
+            }
+            ACTION_PRAYER_REMINDER -> {
+                val prayer = Prayer.fromString(intent.getStringExtra(EXTRA_PRAYER)) ?: return
+                val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
+                if (triggerAt > 0L) prefs.edit().putLong("fired_trigger_prayer_${prayer.name}", triggerAt).apply()
+                val settings = repository.observeUserSettings().first() ?: UserSettings()
+                if (!settings.prayerRemindersEnabled || (settings.prayerEnabledMask and prayer.mask) == 0) return
+                val lead = settings.prayerLeadMinutes.coerceIn(0, 60)
+                val body = if (lead > 0) {
+                    "بقي ${minutesLabel(lead)} على صلاة ${prayer.nameAr}"
+                } else {
+                    "حان الآن موعد صلاة ${prayer.nameAr}"
+                }
+                postNotification(
+                    context = context,
+                    kind = NabdaChannels.Kind.PRAYER,
+                    notificationId = REQUEST_PRAYER_BASE + prayer.bit,
+                    title = "صلاة ${prayer.nameAr}",
+                    body = body
+                )
+            }
+            ACTION_SALAWAT_REMINDER -> {
+                val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
+                if (triggerAt > 0L) prefs.edit().putLong("fired_trigger_salawat", triggerAt).apply()
+                val settings = repository.observeUserSettings().first() ?: UserSettings()
+                if (!settings.salawatEnabled) return
+                postNotification(
+                    context = context,
+                    kind = NabdaChannels.Kind.SALAWAT,
+                    notificationId = REQUEST_SALAWAT,
+                    title = "الصلاة على النبي ﷺ",
+                    body = "اللهم صلِّ وسلم على نبينا محمد",
+                    timeoutAfterMs = 60_000L,
+                    onlyAlertOnce = true
+                )
+            }
+            ACTION_AZKAR_REMINDER -> {
+                val azkarType = intent.getStringExtra(EXTRA_AZKAR_TYPE) ?: return
+                val isMorning = azkarType == AZKAR_MORNING
+                val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
+                if (triggerAt > 0L) prefs.edit().putLong("fired_trigger_azkar_$azkarType", triggerAt).apply()
+                val settings = repository.observeUserSettings().first() ?: UserSettings()
+                if (isMorning && !settings.morningAzkarEnabled) return
+                if (!isMorning && !settings.eveningAzkarEnabled) return
+                val linkedTaskId = if (settings.azkarAsDailyTasks) {
+                    (if (isMorning) settings.morningAzkarTaskId else settings.eveningAzkarTaskId)
+                        .takeIf { it.isNotBlank() }
+                } else {
+                    null
+                }
+                if (linkedTaskId != null) {
+                    val alreadyDone = repository.observeFixedTaskCompletions().first()
+                        .any { it.fixedTaskId == linkedTaskId && it.dayId == todayId }
+                    if (alreadyDone) return
+                }
+                val id = if (isMorning) REQUEST_AZKAR_MORNING else REQUEST_AZKAR_EVENING
+                val title = if (isMorning) "أذكار الصباح" else "أذكار المساء"
+                val body = if (isMorning) "حان وقت أذكار الصباح." else "حان وقت أذكار المساء."
+                val doneButton = if (linkedTaskId != null) {
+                    buttonAction(context, ACTION_FIXED_DONE, id, linkedTaskId, "✓ تم")
+                } else {
+                    buttonAction(context, ACTION_AZKAR_DISMISS, id, azkarType, "✓ تم")
+                }
+                val snoozeButton = buttonAction(context, ACTION_AZKAR_SNOOZE, id, azkarType, "أجّل $SNOOZE_MINUTES د")
+                postNotification(
+                    context = context,
+                    kind = NabdaChannels.Kind.AZKAR,
+                    notificationId = id,
+                    title = title,
+                    body = body,
+                    actions = listOf(doneButton, snoozeButton)
                 )
             }
         }
@@ -324,7 +441,187 @@ object NabdaNotificationEngine {
             alarmManager?.cancel(taskPendingIntent(context, code, null))
         }
         prefs.edit().putStringSet(KEY_TASK_CODES, currentTaskCodes).apply()
+
+        reschedulePrayersAndAzkar(context, settings, prefs, alarmManager, now)
+        rescheduleSalawat(context, settings, prefs, alarmManager, now)
     }
+
+    private fun reschedulePrayersAndAzkar(
+        context: Context,
+        settings: UserSettings,
+        prefs: android.content.SharedPreferences,
+        alarmManager: AlarmManager?,
+        now: Long
+    ) {
+        val lat = settings.prayerLat
+        val lon = settings.prayerLon
+        val hasLocation = lat != null && lon != null
+
+        val zoneId = ZoneId.systemDefault()
+        val timeZone = TimeZone.getDefault()
+        val today = LocalDate.now(zoneId)
+        val tomorrow = today.plusDays(1)
+        val method = PrayerMethod.fromString(settings.prayerMethod)
+        val madhab = AsrMadhab.fromString(settings.asrMadhab)
+        val todayTimes = if (hasLocation) {
+            calculatePrayerTimes(today, lat!!, lon!!, timeZone, method, madhab)
+        } else {
+            null
+        }
+        val tomorrowTimes = if (hasLocation) {
+            calculatePrayerTimes(tomorrow, lat!!, lon!!, timeZone, method, madhab)
+        } else {
+            null
+        }
+
+        val lead = settings.prayerLeadMinutes.coerceIn(0, 60)
+        for (prayer in Prayer.entries) {
+            val enabled = hasLocation &&
+                settings.prayerRemindersEnabled &&
+                (settings.prayerEnabledMask and prayer.mask) != 0
+            if (!enabled) {
+                alarmManager?.cancel(prayerPendingIntent(context, prayer, null))
+                continue
+            }
+            val lastFired = prefs.getLong("fired_trigger_prayer_${prayer.name}", 0L)
+            val todayTrigger = wallClockEpochMillis(today, todayTimes!!.minuteOf(prayer) - lead, zoneId)
+            val triggerAt = if (todayTrigger > now && todayTrigger != lastFired) {
+                todayTrigger
+            } else {
+                wallClockEpochMillis(tomorrow, tomorrowTimes!!.minuteOf(prayer) - lead, zoneId)
+            }
+            setAlarm(context, triggerAt, prayerPendingIntent(context, prayer, triggerAt))
+        }
+
+        scheduleAzkarSlot(
+            context = context,
+            alarmManager = alarmManager,
+            prefs = prefs,
+            enabled = hasLocation && settings.morningAzkarEnabled,
+            azkarType = AZKAR_MORNING,
+            requestCode = REQUEST_AZKAR_MORNING,
+            todayMinute = todayTimes?.let { it.fajr + settings.morningAzkarAfterFajrMinutes.coerceIn(0, 180) },
+            tomorrowMinute = tomorrowTimes?.let { it.fajr + settings.morningAzkarAfterFajrMinutes.coerceIn(0, 180) },
+            today = today,
+            tomorrow = tomorrow,
+            zoneId = zoneId,
+            now = now
+        )
+        scheduleAzkarSlot(
+            context = context,
+            alarmManager = alarmManager,
+            prefs = prefs,
+            enabled = hasLocation && settings.eveningAzkarEnabled,
+            azkarType = AZKAR_EVENING,
+            requestCode = REQUEST_AZKAR_EVENING,
+            todayMinute = todayTimes?.let { it.asr + settings.eveningAzkarAfterAsrMinutes.coerceIn(0, 180) },
+            tomorrowMinute = tomorrowTimes?.let { it.asr + settings.eveningAzkarAfterAsrMinutes.coerceIn(0, 180) },
+            today = today,
+            tomorrow = tomorrow,
+            zoneId = zoneId,
+            now = now
+        )
+    }
+
+    private fun scheduleAzkarSlot(
+        context: Context,
+        alarmManager: AlarmManager?,
+        prefs: android.content.SharedPreferences,
+        enabled: Boolean,
+        azkarType: String,
+        requestCode: Int,
+        todayMinute: Int?,
+        tomorrowMinute: Int?,
+        today: LocalDate,
+        tomorrow: LocalDate,
+        zoneId: ZoneId,
+        now: Long
+    ) {
+        if (!enabled || todayMinute == null || tomorrowMinute == null) {
+            alarmManager?.cancel(azkarPendingIntent(context, requestCode, azkarType, null))
+            return
+        }
+        val lastFired = prefs.getLong("fired_trigger_azkar_$azkarType", 0L)
+        val todayTrigger = wallClockEpochMillis(today, todayMinute, zoneId)
+        val triggerAt = if (todayTrigger > now && todayTrigger != lastFired) {
+            todayTrigger
+        } else {
+            wallClockEpochMillis(tomorrow, tomorrowMinute, zoneId)
+        }
+        setAlarm(context, triggerAt, azkarPendingIntent(context, requestCode, azkarType, triggerAt))
+    }
+
+    private fun rescheduleSalawat(
+        context: Context,
+        settings: UserSettings,
+        prefs: android.content.SharedPreferences,
+        alarmManager: AlarmManager?,
+        now: Long
+    ) {
+        if (!settings.salawatEnabled) {
+            alarmManager?.cancel(salawatPendingIntent(context, null))
+            return
+        }
+        val lastFired = prefs.getLong("fired_trigger_salawat", 0L)
+        val effectiveNow = maxOf(now, lastFired)
+        val triggerAt = nextSalawatTriggerMillis(
+            nowMillis = effectiveNow,
+            startMinute = settings.salawatStartMinute,
+            endMinute = settings.salawatEndMinute,
+            intervalMinutes = settings.salawatIntervalMinutes
+        )
+        setAlarm(context, triggerAt, salawatPendingIntent(context, triggerAt))
+    }
+
+    private fun wallClockEpochMillis(date: LocalDate, minuteOfDay: Int, zoneId: ZoneId): Long {
+        val dayDelta = Math.floorDiv(minuteOfDay, 1440).toLong()
+        val modMinute = Math.floorMod(minuteOfDay, 1440)
+        return date.plusDays(dayDelta)
+            .atTime(modMinute / 60, modMinute % 60)
+            .atZone(zoneId)
+            .toInstant()
+            .toEpochMilli()
+    }
+
+    private fun prayerPendingIntent(context: Context, prayer: Prayer, triggerAt: Long?): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            REQUEST_PRAYER_BASE + prayer.bit,
+            Intent(context, NabdaNotificationReceiver::class.java).apply {
+                action = ACTION_PRAYER_REMINDER
+                putExtra(EXTRA_PRAYER, prayer.name)
+                if (triggerAt != null) putExtra(EXTRA_TRIGGER_AT, triggerAt)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun salawatPendingIntent(context: Context, triggerAt: Long?): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            REQUEST_SALAWAT,
+            Intent(context, NabdaNotificationReceiver::class.java).apply {
+                action = ACTION_SALAWAT_REMINDER
+                if (triggerAt != null) putExtra(EXTRA_TRIGGER_AT, triggerAt)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun azkarPendingIntent(
+        context: Context,
+        requestCode: Int,
+        azkarType: String,
+        triggerAt: Long?
+    ): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            Intent(context, NabdaNotificationReceiver::class.java).apply {
+                action = ACTION_AZKAR_REMINDER
+                putExtra(EXTRA_AZKAR_TYPE, azkarType)
+                if (triggerAt != null) putExtra(EXTRA_TRIGGER_AT, triggerAt)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     /** A notification button handled by [NabdaNotificationReceiver] without opening the app. */
     private fun buttonAction(context: Context, action: String, notificationId: Int, taskId: String, label: String) =
@@ -366,6 +663,19 @@ object NabdaNotificationEngine {
                 val done = repository.observeFixedTaskCompletions().first()
                     .any { it.fixedTaskId == taskId && it.dayId == todayId }
                 if (!done) repository.toggleFixedTaskCompletion(taskId, todayId, currentlyCompleted = false)
+            }
+            ACTION_AZKAR_DISMISS -> Unit
+            ACTION_AZKAR_SNOOZE -> {
+                val snoozeCode = if (taskId == AZKAR_MORNING) {
+                    REQUEST_AZKAR_SNOOZE_MORNING
+                } else {
+                    REQUEST_AZKAR_SNOOZE_EVENING
+                }
+                setAlarm(
+                    context,
+                    System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L,
+                    azkarPendingIntent(context, snoozeCode, taskId, triggerAt = null)
+                )
             }
         }
         androidx.core.app.NotificationManagerCompat.from(context)

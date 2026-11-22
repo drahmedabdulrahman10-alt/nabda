@@ -34,7 +34,18 @@ class NabdaApplication : Application() {
             RepositoryModule.provideNabdaRepository(this@NabdaApplication)
                 .observeUserSettings()
                 .map { it ?: UserSettings() }
-                .distinctUntilChangedBy { listOf(it.soundMode, it.customSounds, it.loudFocus, it.loudTasks, it.loudQuotes, it.loudContacts, it.loudHabits) }
+                .distinctUntilChangedBy {
+                    listOf(
+                        it.soundMode,
+                        it.customSounds,
+                        it.loudFocus,
+                        it.loudTasks,
+                        it.loudQuotes,
+                        it.loudContacts,
+                        it.loudHabits,
+                        it.loudPrayer
+                    )
+                }
                 .collect { NabdaChannels.syncFromSettings(this@NabdaApplication, it) }
         }
         val repository = RepositoryModule.provideNabdaRepository(this@NabdaApplication)

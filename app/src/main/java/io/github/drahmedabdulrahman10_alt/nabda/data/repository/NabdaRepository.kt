@@ -99,6 +99,7 @@ interface NabdaRepository {
     suspend fun restoreQuote(quote: Quote): Result<Unit>
 
     suspend fun saveUserSettings(settings: UserSettings): Result<Unit>
+    suspend fun setAzkarDailyTasks(enabled: Boolean): Result<Unit>
 
     suspend fun createGoal(
         title: String,
@@ -818,8 +819,17 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     // --- Settings ---
 
     override suspend fun saveUserSettings(settings: UserSettings): Result<Unit> {
-        val clean = settings.copy(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
+        var clean = settings.copy(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
         return write { db ->
+            // The azkar links belong to setAzkarDailyTasks, so a settings screen saving an older
+            // copy can never drop them.
+            this.settings.value?.let { stored ->
+                clean = clean.copy(
+                    azkarAsDailyTasks = stored.azkarAsDailyTasks,
+                    morningAzkarTaskId = stored.morningAzkarTaskId,
+                    eveningAzkarTaskId = stored.eveningAzkarTaskId
+                )
+            }
             db.insertWithOnConflict(
                 "kv",
                 null,
@@ -830,6 +840,111 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 SQLiteDatabase.CONFLICT_REPLACE
             )
         }.map { this.settings.value = clean }
+    }
+
+    override suspend fun setAzkarDailyTasks(enabled: Boolean): Result<Unit> = write { db ->
+        val currentSettings = settings.value ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
+        var currentFixed = fixedTasks.value.orEmpty()
+        val updatedSettings = if (enabled) {
+            val now = Timestamp.now()
+            var nextOrder = (currentFixed.maxOfOrNull { it.order } ?: 0) + 1
+
+            fun ensureTask(existingId: String, title: String): Pair<String, FixedTask?> {
+                val byId = existingId.takeIf { it.isNotBlank() }?.let { id -> currentFixed.firstOrNull { it.id == id } }
+                val existing = byId ?: currentFixed.firstOrNull { it.title.trim() == title }
+                if (existing != null) {
+                    val synced = existing.copy(
+                        isActive = true,
+                        reminderEnabled = false,
+                        weekDays = FixedTask.EVERY_DAY
+                    )
+                    return synced.id to if (synced != existing) synced else null
+                }
+                val created = FixedTask(
+                    id = newId("ft"),
+                    title = title,
+                    order = nextOrder++,
+                    isActive = true,
+                    reminderEnabled = false,
+                    reminderHour = 6,
+                    reminderMinute = 0,
+                    startDate = now,
+                    userId = LOCAL_USER_ID,
+                    createdAt = now,
+                    weekDays = FixedTask.EVERY_DAY
+                )
+                return created.id to created
+            }
+
+            val (morningId, morningWrite) = ensureTask(currentSettings.morningAzkarTaskId, AZKAR_MORNING_TITLE)
+            val (eveningId, eveningWrite) = ensureTask(currentSettings.eveningAzkarTaskId, AZKAR_EVENING_TITLE)
+            val next = currentSettings.copy(
+                id = LOCAL_USER_ID,
+                userId = LOCAL_USER_ID,
+                azkarAsDailyTasks = true,
+                morningAzkarTaskId = morningId,
+                eveningAzkarTaskId = eveningId
+            )
+            val toWrite = listOfNotNull(morningWrite, eveningWrite)
+            db.beginTransaction()
+            try {
+                toWrite.forEach { task ->
+                    db.insertWithOnConflict("fixed_tasks", null, task.toValues(), SQLiteDatabase.CONFLICT_REPLACE)
+                }
+                db.insertWithOnConflict(
+                    "kv",
+                    null,
+                    ContentValues().apply {
+                        put("k", KEY_SETTINGS)
+                        put("v", SettingsJson.toJson(next))
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            if (toWrite.isNotEmpty()) {
+                val byId = toWrite.associateBy { it.id }
+                val existingIds = currentFixed.mapTo(HashSet()) { it.id }
+                currentFixed = currentFixed.map { byId[it.id] ?: it } + toWrite.filter { it.id !in existingIds }
+                fixedTasks.value = currentFixed
+            }
+            next
+        } else {
+            val idsToDelete = listOf(currentSettings.morningAzkarTaskId, currentSettings.eveningAzkarTaskId)
+                .filter { it.isNotBlank() }
+                .distinct()
+            val next = currentSettings.copy(
+                id = LOCAL_USER_ID,
+                userId = LOCAL_USER_ID,
+                azkarAsDailyTasks = false,
+                morningAzkarTaskId = "",
+                eveningAzkarTaskId = ""
+            )
+            db.beginTransaction()
+            try {
+                idsToDelete.forEach { id -> db.delete("fixed_tasks", "id = ?", arrayOf(id)) }
+                db.insertWithOnConflict(
+                    "kv",
+                    null,
+                    ContentValues().apply {
+                        put("k", KEY_SETTINGS)
+                        put("v", SettingsJson.toJson(next))
+                    },
+                    SQLiteDatabase.CONFLICT_REPLACE
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+            if (idsToDelete.isNotEmpty()) {
+                val deleteSet = idsToDelete.toSet()
+                fixedTasks.update { list -> list.orEmpty().filterNot { it.id in deleteSet } }
+            }
+            next
+        }
+        settings.value = updatedSettings
     }
 
     // --- Goals ---
@@ -1009,6 +1124,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
 
     private companion object {
         const val KEY_SETTINGS = "settings"
+        const val AZKAR_MORNING_TITLE = "أذكار الصباح"
+        const val AZKAR_EVENING_TITLE = "أذكار المساء"
 
         // Columns are named, in the order the readers above use, so a new column can go anywhere.
         const val TASK_COLUMNS = "id, day_id, title, priority, done, moved_from, created_at, updated_at, " +

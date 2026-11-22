@@ -51,6 +51,13 @@ class SettingsViewModel(
         }
     }
 
+    fun setAzkarDailyTasks(enabled: Boolean) {
+        viewModelScope.launch {
+            val result = repository.setAzkarDailyTasks(enabled)
+            if (result.isFailure) _saveMessage.value = "تعذّر تحديث ربط الأذكار بالمهام اليومية"
+        }
+    }
+
     fun testAiConnection(draftSettings: UserSettings) {
         if (_isTestingAiConnection.value) return
         viewModelScope.launch {

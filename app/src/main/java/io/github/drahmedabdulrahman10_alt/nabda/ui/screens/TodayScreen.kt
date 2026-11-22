@@ -228,6 +228,7 @@ fun TodayScreen(
                     quote = data.dailyQuote,
                     suggestedContact = data.rotatingSuggestedContact,
                     pinnedContacts = data.pinnedContacts,
+                    whatsAppMessage = data.whatsAppMessage,
                     onContactDone = { contact ->
                         viewModel.markRotatingContactDone(contact)
                         notifier.show("تقبّل الله صلتك لـ «${contact.name}»") { viewModel.restoreContact(contact) }
@@ -544,6 +545,7 @@ private fun RemindersBlock(
     quote: Quote,
     suggestedContact: Contact?,
     pinnedContacts: List<PinnedContactStatusUi>,
+    whatsAppMessage: String,
     onContactDone: (Contact) -> Unit,
     onTogglePinned: (PinnedContactStatusUi) -> Unit
 ) {
@@ -631,7 +633,7 @@ private fun RemindersBlock(
                     }
                     IconButton(
                         onClick = {
-                            launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name)
+                            launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name, whatsAppMessage)
                             onContactDone(suggestedContact)
                         }
                     ) {

@@ -9,6 +9,9 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.NabdaDefaults
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.AsrMadhab
+import io.github.drahmedabdulrahman10_alt.nabda.util.Prayer
+import io.github.drahmedabdulrahman10_alt.nabda.util.PrayerMethod
 import java.util.Date
 import org.json.JSONObject
 
@@ -162,6 +165,29 @@ object SettingsJson {
             if (s.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER) AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
             else AiTaskAssistantService.DEFAULT_GEMINI_MODEL
         }.take(150))
+        put("whatsAppMessage", s.whatsAppMessage.take(500))
+        if (s.prayerLat != null && s.prayerLon != null && s.prayerLat.isFinite() && s.prayerLon.isFinite()) {
+            put("prayerLat", s.prayerLat)
+            put("prayerLon", s.prayerLon)
+        }
+        put("prayerPlaceName", s.prayerPlaceName.trim().take(120))
+        put("prayerMethod", PrayerMethod.fromString(s.prayerMethod).name)
+        put("asrMadhab", AsrMadhab.fromString(s.asrMadhab).name)
+        put("prayerRemindersEnabled", s.prayerRemindersEnabled)
+        put("prayerEnabledMask", s.prayerEnabledMask and Prayer.ALL_MASK)
+        put("prayerLeadMinutes", s.prayerLeadMinutes.coerceIn(0, 60))
+        put("loudPrayer", s.loudPrayer)
+        put("salawatEnabled", s.salawatEnabled)
+        put("salawatIntervalMinutes", s.salawatIntervalMinutes.coerceIn(5, 720))
+        put("salawatStartMinute", s.salawatStartMinute.coerceIn(0, 1439))
+        put("salawatEndMinute", s.salawatEndMinute.coerceIn(0, 1439))
+        put("morningAzkarEnabled", s.morningAzkarEnabled)
+        put("eveningAzkarEnabled", s.eveningAzkarEnabled)
+        put("morningAzkarAfterFajrMinutes", s.morningAzkarAfterFajrMinutes.coerceIn(0, 180))
+        put("eveningAzkarAfterAsrMinutes", s.eveningAzkarAfterAsrMinutes.coerceIn(0, 180))
+        put("azkarAsDailyTasks", s.azkarAsDailyTasks)
+        put("morningAzkarTaskId", s.morningAzkarTaskId.take(100))
+        put("eveningAzkarTaskId", s.eveningAzkarTaskId.take(100))
     }.toString()
 
     /** True when [raw] still holds an API key written before keys were encrypted. */
@@ -224,7 +250,36 @@ object SettingsJson {
                     name.startsWith("google/") -> AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
                     else -> AiTaskAssistantService.DEFAULT_GEMINI_MODEL
                 }
-            }
+            },
+            whatsAppMessage = o.optString("whatsAppMessage", d.whatsAppMessage),
+            prayerLat = if (o.has("prayerLat") && !o.isNull("prayerLat")) {
+                o.optDouble("prayerLat").takeIf { it.isFinite() }
+            } else {
+                d.prayerLat
+            },
+            prayerLon = if (o.has("prayerLon") && !o.isNull("prayerLon")) {
+                o.optDouble("prayerLon").takeIf { it.isFinite() }
+            } else {
+                d.prayerLon
+            },
+            prayerPlaceName = o.optString("prayerPlaceName", d.prayerPlaceName),
+            prayerMethod = PrayerMethod.fromString(o.optString("prayerMethod", d.prayerMethod)).name,
+            asrMadhab = AsrMadhab.fromString(o.optString("asrMadhab", d.asrMadhab)).name,
+            prayerRemindersEnabled = o.optBoolean("prayerRemindersEnabled", d.prayerRemindersEnabled),
+            prayerEnabledMask = o.optInt("prayerEnabledMask", d.prayerEnabledMask) and Prayer.ALL_MASK,
+            prayerLeadMinutes = o.optInt("prayerLeadMinutes", d.prayerLeadMinutes).coerceIn(0, 60),
+            loudPrayer = o.optBoolean("loudPrayer", d.loudPrayer),
+            salawatEnabled = o.optBoolean("salawatEnabled", d.salawatEnabled),
+            salawatIntervalMinutes = o.optInt("salawatIntervalMinutes", d.salawatIntervalMinutes).coerceIn(5, 720),
+            salawatStartMinute = o.optInt("salawatStartMinute", d.salawatStartMinute).coerceIn(0, 1439),
+            salawatEndMinute = o.optInt("salawatEndMinute", d.salawatEndMinute).coerceIn(0, 1439),
+            morningAzkarEnabled = o.optBoolean("morningAzkarEnabled", d.morningAzkarEnabled),
+            eveningAzkarEnabled = o.optBoolean("eveningAzkarEnabled", d.eveningAzkarEnabled),
+            morningAzkarAfterFajrMinutes = o.optInt("morningAzkarAfterFajrMinutes", d.morningAzkarAfterFajrMinutes).coerceIn(0, 180),
+            eveningAzkarAfterAsrMinutes = o.optInt("eveningAzkarAfterAsrMinutes", d.eveningAzkarAfterAsrMinutes).coerceIn(0, 180),
+            azkarAsDailyTasks = o.optBoolean("azkarAsDailyTasks", d.azkarAsDailyTasks),
+            morningAzkarTaskId = o.optString("morningAzkarTaskId", d.morningAzkarTaskId),
+            eveningAzkarTaskId = o.optString("eveningAzkarTaskId", d.eveningAzkarTaskId)
         )
     }
 }

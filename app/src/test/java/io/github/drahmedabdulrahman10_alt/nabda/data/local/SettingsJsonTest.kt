@@ -37,11 +37,73 @@ class SettingsJsonTest {
             loudContacts = true,
             loudHabits = true,
             soundMode = "SYSTEM",
-            customSounds = mapOf("QUOTES" to "content://media/1"),
+            customSounds = mapOf("QUOTES" to "content://media/1", "PRAYER" to "content://media/2"),
             aiProvider = "OPENROUTER",
-            aiModelName = "some/model"
+            aiModelName = "some/model",
+            whatsAppMessage = "سلام يا {الاسم}",
+            prayerLat = 30.0444,
+            prayerLon = 31.2357,
+            prayerPlaceName = "القاهرة",
+            prayerMethod = "MAKKAH",
+            asrMadhab = "HANAFI",
+            prayerRemindersEnabled = true,
+            prayerEnabledMask = 0b10101,
+            prayerLeadMinutes = 10,
+            loudPrayer = false,
+            salawatEnabled = true,
+            salawatIntervalMinutes = 45,
+            salawatStartMinute = 9 * 60,
+            salawatEndMinute = 21 * 60,
+            morningAzkarEnabled = true,
+            eveningAzkarEnabled = true,
+            morningAzkarAfterFajrMinutes = 25,
+            eveningAzkarAfterAsrMinutes = 15,
+            azkarAsDailyTasks = true,
+            morningAzkarTaskId = "ft_morning",
+            eveningAzkarTaskId = "ft_evening"
         )
         assertEquals(s, SettingsJson.fromJson(SettingsJson.toJson(s)))
+    }
+
+    @Test
+    fun oldSettingsJsonWithoutNewFields_loadsWithDefaults() {
+        val legacyJson = """
+            {
+              "themeMode": "DARK",
+              "colorTheme": "NABDA",
+              "quoteNotificationsEnabled": true,
+              "contactNotificationHour": 19,
+              "habitMissedDays": 3,
+              "loudFocus": true,
+              "soundMode": "NABDA",
+              "aiProvider": "GEMINI",
+              "aiModelName": "gemini-3.8-flash"
+            }
+        """.trimIndent()
+        val loaded = SettingsJson.fromJson(legacyJson)
+        assertEquals("DARK", loaded.themeMode)
+        assertEquals(3, loaded.habitMissedDays)
+        assertEquals(defaults.whatsAppMessage, loaded.whatsAppMessage)
+        assertEquals(null, loaded.prayerLat)
+        assertEquals(null, loaded.prayerLon)
+        assertEquals("", loaded.prayerPlaceName)
+        assertEquals("EGYPT", loaded.prayerMethod)
+        assertEquals("SHAFII", loaded.asrMadhab)
+        assertEquals(false, loaded.prayerRemindersEnabled)
+        assertEquals(31, loaded.prayerEnabledMask)
+        assertEquals(0, loaded.prayerLeadMinutes)
+        assertEquals(true, loaded.loudPrayer)
+        assertEquals(false, loaded.salawatEnabled)
+        assertEquals(30, loaded.salawatIntervalMinutes)
+        assertEquals(8 * 60, loaded.salawatStartMinute)
+        assertEquals(22 * 60, loaded.salawatEndMinute)
+        assertEquals(false, loaded.morningAzkarEnabled)
+        assertEquals(false, loaded.eveningAzkarEnabled)
+        assertEquals(20, loaded.morningAzkarAfterFajrMinutes)
+        assertEquals(20, loaded.eveningAzkarAfterAsrMinutes)
+        assertEquals(false, loaded.azkarAsDailyTasks)
+        assertEquals("", loaded.morningAzkarTaskId)
+        assertEquals("", loaded.eveningAzkarTaskId)
     }
 
     @Test

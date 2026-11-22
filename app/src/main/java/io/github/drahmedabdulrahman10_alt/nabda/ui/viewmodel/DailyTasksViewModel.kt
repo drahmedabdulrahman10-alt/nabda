@@ -8,6 +8,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTaskDayOrder
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DEFAULT_WHATSAPP_MESSAGE
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTaskCompletion
@@ -76,7 +77,8 @@ data class DailyScreenData(
     val completedCount: Int = 0,
     val totalCount: Int = 0,
     /** Done tasks fold under one line (a setting, off by default). */
-    val foldDoneTasks: Boolean = false
+    val foldDoneTasks: Boolean = false,
+    val whatsAppMessage: String = DEFAULT_WHATSAPP_MESSAGE
 )
 
 class DailyTasksViewModel(
@@ -477,7 +479,8 @@ class DailyTasksViewModel(
             overallProgressFraction = if (total > 0) completed.toFloat() / total else 0f,
             completedCount = completed,
             totalCount = total,
-            foldDoneTasks = userSettings.foldDoneTasks
+            foldDoneTasks = userSettings.foldDoneTasks,
+            whatsAppMessage = userSettings.whatsAppMessage
         )
     }
 

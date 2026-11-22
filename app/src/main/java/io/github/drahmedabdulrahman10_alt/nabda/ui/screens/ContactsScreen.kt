@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DEFAULT_WHATSAPP_MESSAGE
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchPhoneDialer
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchWhatsAppChat
@@ -75,6 +76,7 @@ fun ContactsScreen(
     var editingContact by remember { mutableStateOf<Contact?>(null) }
 
     val contacts = (uiState as? UiState.Success)?.data?.allContacts ?: emptyList()
+    val whatsAppMessage = (uiState as? UiState.Success)?.data?.whatsAppMessage ?: DEFAULT_WHATSAPP_MESSAGE
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -193,7 +195,7 @@ fun ContactsScreen(
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            IconButton(onClick = { launchWhatsAppChat(context, contact.phone, contact.name) }) {
+                            IconButton(onClick = { launchWhatsAppChat(context, contact.phone, contact.name, whatsAppMessage) }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.Chat,
                                     contentDescription = "واتساب",
