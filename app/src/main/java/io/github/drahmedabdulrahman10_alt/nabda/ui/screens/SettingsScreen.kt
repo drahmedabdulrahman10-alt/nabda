@@ -1,100 +1,70 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.runtime.saveable.rememberSaveable
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
-import androidx.compose.runtime.produceState
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.material.icons.filled.MusicNote
-import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
-import android.content.Intent
-import android.media.RingtoneManager
-import androidx.compose.material.icons.filled.Remove
-import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
-import kotlinx.coroutines.delay
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
-import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
+import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.SettingsViewModel
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.UiState
-import androidx.compose.foundation.border
-import androidx.compose.foundation.background
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
+import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
+import kotlinx.coroutines.delay
 
 /**
- * 7. User Settings, AI Provider Configuration & Smart Notification Engine (`SettingsScreen`)
+ * User Settings, Worship, Reminders, Sounds, Appearance & Optional AI Assistant (`SettingsScreen`).
  */
 @Composable
 fun SettingsScreen(
@@ -104,7 +74,6 @@ fun SettingsScreen(
 ) {
     val context = LocalContext.current
     ShowMessages(viewModel.saveMessage, viewModel::clearMessage)
-    val clipboardManager = LocalClipboardManager.current
     val isTestingAi by viewModel.isTestingAiConnection.collectAsStateWithLifecycle()
 
     var hasNotifPermission by remember {
@@ -131,6 +100,25 @@ fun SettingsScreen(
         is UiState.Success -> {
             val current = settingsState.data
             var draft by remember { mutableStateOf(current) }
+
+            // Repository owns the azkar daily-task link fields, so reflect their updates in draft.
+            LaunchedEffect(
+                current.azkarAsDailyTasks,
+                current.morningAzkarTaskId,
+                current.eveningAzkarTaskId
+            ) {
+                if (draft.azkarAsDailyTasks != current.azkarAsDailyTasks ||
+                    draft.morningAzkarTaskId != current.morningAzkarTaskId ||
+                    draft.eveningAzkarTaskId != current.eveningAzkarTaskId
+                ) {
+                    draft = draft.copy(
+                        azkarAsDailyTasks = current.azkarAsDailyTasks,
+                        morningAzkarTaskId = current.morningAzkarTaskId,
+                        eveningAzkarTaskId = current.eveningAzkarTaskId
+                    )
+                }
+            }
+
             // Every change is saved on its own, shortly after the last edit, and once more on leaving.
             LaunchedEffect(draft) {
                 if (draft != current) {
@@ -143,819 +131,297 @@ fun SettingsScreen(
             DisposableEffect(Unit) {
                 onDispose { if (latestDraft != latestSaved) viewModel.updateSettings(latestDraft) }
             }
-            var showApiKey by remember { mutableStateOf(false) }
+
+            var worshipOpen by rememberSaveable { mutableStateOf(false) }
+            var remindersOpen by rememberSaveable { mutableStateOf(false) }
+            var soundsOpen by rememberSaveable { mutableStateOf(false) }
+            var appearanceOpen by rememberSaveable { mutableStateOf(false) }
+            var aiOpen by rememberSaveable { mutableStateOf(false) }
 
             LazyColumn(
                 modifier = modifier
                     .fillMaxSize()
                     .testTag("settings_screen_list"),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Android 13+ Runtime Notification Permission Card
                 if (!hasNotifPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(18.dp),
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.secondaryContainer
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "تفعيل إذن الإشعارات الذكية",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = "اسمح لتطبيق نَبضة بإرسال حكمة اليوم وتذكيرات المهام وصلة الرحم.",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Button(
-                                    onClick = {
-                                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                    },
-                                    modifier = Modifier.testTag("grant_notifications_permission_button")
-                                ) {
-                                    Text("السماح")
-                                }
+                        NotificationPermissionCard(
+                            onGrantClick = {
+                                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
-                        }
-                    }
-                }
-
-                // 1. Appearance Card ("المظهر والعرض")
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(modifier = Modifier.padding(16.dp)) {
-                            Text(
-                                text = "المظهر والعرض",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            // Day / night: follow the phone, or pin one.
-                            val modes = listOf("SYSTEM" to "تلقائي", "LIGHT" to "نهار", "DARK" to "ليل")
-                            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                                modes.forEachIndexed { index, (mode, label) ->
-                                    SegmentedButton(
-                                        selected = draft.themeMode == mode,
-                                        onClick = {
-                                            draft = draft.copy(themeMode = mode)
-                                            viewModel.updateSettings(draft)
-                                        },
-                                        shape = SegmentedButtonDefaults.itemShape(index = index, count = modes.size),
-                                        modifier = Modifier.testTag("theme_mode_$mode")
-                                    ) { Text(label) }
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(14.dp))
-                            Text(
-                                text = "الألوان",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            val night = when (draft.themeMode) {
-                                "DARK" -> true
-                                "LIGHT" -> false
-                                else -> isSystemInDarkTheme()
-                            }
-                            AppTheme.entries.chunked(3).forEach { rowThemes ->
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(bottom = 8.dp)
-                                ) {
-                                    rowThemes.forEach { theme ->
-                                        ThemeOption(
-                                            theme = theme,
-                                            night = night,
-                                            selected = AppTheme.fromId(draft.colorTheme) == theme,
-                                            onClick = {
-                                                draft = draft.copy(colorTheme = theme.name)
-                                                viewModel.updateSettings(draft)
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                            }
-                            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("طيّ المهام المنجزة")
-                                    Text(
-                                        text = "تُجمع تحت سطر «المنجزة» إذا زادت عن مهمتين",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = draft.foldDoneTasks,
-                                    onCheckedChange = { draft = draft.copy(foldDoneTasks = it) }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // 3. Daily Quote Notifications Card
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "إشعار حكمة اليوم",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (!draft.quoteNotificationsEnabled) "متوقفة" else if (draft.useRandomTimeForQuotes) "في وقت عشوائي بين ${formatClock(draft.quoteRandomStartHour, 0)} و${formatClock(draft.quoteRandomEndHour, 0)}" else "كل يوم ${formatClock(draft.quoteNotificationHour, draft.quoteNotificationMinute)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = draft.quoteNotificationsEnabled,
-                                    onCheckedChange = { draft = draft.copy(quoteNotificationsEnabled = it) }
-                                )
-                            }
-
-                            if (draft.quoteNotificationsEnabled) {
-                                HorizontalDivider()
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("استخدام نافذة وقت عشوائية في الصباح")
-                                    Switch(
-                                        checked = draft.useRandomTimeForQuotes,
-                                        onCheckedChange = { draft = draft.copy(useRandomTimeForQuotes = it) }
-                                    )
-                                }
-
-                                if (draft.useRandomTimeForQuotes) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TimeButton("من", draft.quoteRandomStartHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
-                                            draft = draft.copy(quoteRandomStartHour = h)
-                                        }
-                                        TimeButton("إلى", draft.quoteRandomEndHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
-                                            draft = draft.copy(quoteRandomEndHour = h)
-                                        }
-                                    }
-                                } else {
-                                    TimeButton("الوقت", draft.quoteNotificationHour, draft.quoteNotificationMinute, Modifier.fillMaxWidth()) { h, m ->
-                                        draft = draft.copy(quoteNotificationHour = h, quoteNotificationMinute = m)
-                                    }
-                                }
-
-                                LoudSwitch(draft.loudQuotes) { draft = draft.copy(loudQuotes = it) }
-                                FilledTonalButton(
-                                    onClick = { viewModel.sendTestNotification(context, "quote") },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.NotificationsActive, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("تجربة إشعار حكمة اليوم الآن")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // 4. Kinship Notifications Card
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "إشعارات تذكير صلة الرحم المسائية",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (!draft.contactNotificationsEnabled) "متوقفة" else if (draft.useRandomTimeForContacts) "في وقت عشوائي بين ${formatClock(draft.contactRandomStartHour, 0)} و${formatClock(draft.contactRandomEndHour, 0)}" else "كل يوم ${formatClock(draft.contactNotificationHour, draft.contactNotificationMinute)}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = draft.contactNotificationsEnabled,
-                                    onCheckedChange = { draft = draft.copy(contactNotificationsEnabled = it) }
-                                )
-                            }
-
-                            if (draft.contactNotificationsEnabled) {
-                                HorizontalDivider()
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("استخدام نافذة وقت عشوائية في المساء")
-                                    Switch(
-                                        checked = draft.useRandomTimeForContacts,
-                                        onCheckedChange = { draft = draft.copy(useRandomTimeForContacts = it) }
-                                    )
-                                }
-
-                                if (draft.useRandomTimeForContacts) {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        TimeButton("من", draft.contactRandomStartHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
-                                            draft = draft.copy(contactRandomStartHour = h)
-                                        }
-                                        TimeButton("إلى", draft.contactRandomEndHour, 0, Modifier.weight(1f), wholeHours = true) { h, _ ->
-                                            draft = draft.copy(contactRandomEndHour = h)
-                                        }
-                                    }
-                                } else {
-                                    TimeButton("الوقت", draft.contactNotificationHour, draft.contactNotificationMinute, Modifier.fillMaxWidth()) { h, m ->
-                                        draft = draft.copy(contactNotificationHour = h, contactNotificationMinute = m)
-                                    }
-                                }
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text("قريب مختلف كل يوم")
-                                        Text(
-                                            text = if (draft.rotateContactsDaily) "التذكير ينتقل للقريب التالي حتى لو لم تُعلّم السابق"
-                                            else "نفس القريب حتى تُعلّم أنك تواصلت معه",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    Switch(
-                                        checked = draft.rotateContactsDaily,
-                                        onCheckedChange = { draft = draft.copy(rotateContactsDaily = it) }
-                                    )
-                                }
-
-                                LoudSwitch(draft.loudContacts) { draft = draft.copy(loudContacts = it) }
-                                FilledTonalButton(
-                                    onClick = { viewModel.sendTestNotification(context, "contact") },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.NotificationsActive, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("تجربة إشعار صلة الرحم الآن")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Notification sounds: Nabda's tones, the user's picks, or the phone's sound for all.
-                item {
-                    NotificationSoundsCard(draft = draft, onChange = { draft = it })
-                }
-
-                // 5. Missed Habit Alerts Card
-                item {
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "تنبيهات الانقطاع عن المهام اليومية",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        text = if (!draft.habitAlertsEnabled) "متوقفة" else "تذكير ${formatClock(draft.habitAlertHour, draft.habitAlertMinute)} إذا انقطعت ${daysLabel(draft.habitMissedDays)} عن مهمة يومية",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                }
-                                Switch(
-                                    checked = draft.habitAlertsEnabled,
-                                    onCheckedChange = { draft = draft.copy(habitAlertsEnabled = it) }
-                                )
-                            }
-                            if (draft.habitAlertsEnabled) {
-                                HorizontalDivider()
-                                TimeButton("وقت التنبيه", draft.habitAlertHour, draft.habitAlertMinute, Modifier.fillMaxWidth()) { h, m ->
-                                    draft = draft.copy(habitAlertHour = h, habitAlertMinute = m)
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("ذكّرني إذا انقطعت", modifier = Modifier.weight(1f))
-                                    IconButton(
-                                        onClick = { draft = draft.copy(habitMissedDays = (draft.habitMissedDays - 1).coerceAtLeast(1)) },
-                                        enabled = draft.habitMissedDays > 1
-                                    ) { Icon(Icons.Default.Remove, contentDescription = "أقل") }
-                                    Text(
-                                        text = daysLabel(draft.habitMissedDays),
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    IconButton(
-                                        onClick = { draft = draft.copy(habitMissedDays = (draft.habitMissedDays + 1).coerceAtMost(30)) },
-                                        enabled = draft.habitMissedDays < 30
-                                    ) { Icon(Icons.Default.Add, contentDescription = "أكثر") }
-                                }
-                                LoudSwitch(draft.loudHabits) { draft = draft.copy(loudHabits = it) }
-                                FilledTonalButton(
-                                    onClick = { viewModel.sendTestNotification(context, "habit") },
-                                    modifier = Modifier.fillMaxWidth()
-                                ) {
-                                    Icon(Icons.Default.NotificationsActive, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("تجربة تنبيه المهام اليومية الآن")
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Last: the optional AI assistant ("المساعد الذكي"), folded
-                item {
-                    val isOpenRouter = draft.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER
-                    val activeApiKey = if (isOpenRouter) draft.openRouterApiKey else draft.geminiApiKey
-                    var aiOpen by rememberSaveable { mutableStateOf(false) }
-
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("ai_settings_card"),
-                        shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(
-                            width = 1.dp,
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
                         )
+                    }
+                }
+
+                // 1. Worship ("العبادات")
+                item {
+                    SettingsAccordionCard(
+                        title = "العبادات",
+                        summary = worshipSummary(draft),
+                        expanded = worshipOpen,
+                        onToggle = { worshipOpen = !worshipOpen }
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            // Optional and needs a key, so it sits last and stays folded until opened.
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { aiOpen = !aiOpen }
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "المساعد الذكي (اختياري)",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (!aiOpen) {
-                                        Text(
-                                            text = if (activeApiKey.isBlank()) "مفتاح Gemini أو OpenRouter" else "مفعّل",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = if (aiOpen) "إخفاء" else "فتح",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                        WorshipSection(
+                            draft = draft,
+                            onUpdate = { transform -> draft = transform(draft) },
+                            onSetAzkarDailyTasks = viewModel::setAzkarDailyTasks
+                        )
+                    }
+                }
 
-                            if (aiOpen) {
-                            Text(
-                                text = "اختر مزود الخدمة وأدخل مفتاح الخدمة لإضافة المهام بالصوت أو النص الذكي وترتيب أولوياتها تلقائياً",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                // 2. Reminders ("التذكيرات")
+                item {
+                    val anyReminderOn = draft.quoteNotificationsEnabled ||
+                        draft.contactNotificationsEnabled ||
+                        draft.habitAlertsEnabled
+                    SettingsAccordionCard(
+                        title = "التذكيرات",
+                        summary = remindersSummary(draft),
+                        expanded = remindersOpen,
+                        onToggle = { remindersOpen = !remindersOpen },
+                        masterChecked = anyReminderOn,
+                        onMasterCheckedChange = { enabled ->
+                            draft = draft.copy(
+                                quoteNotificationsEnabled = enabled,
+                                contactNotificationsEnabled = enabled,
+                                habitAlertsEnabled = enabled
                             )
-
-                            // Provider Selector (FilterChip Row)
-                            Text(
-                                text = "مزوّد خدمة الذكاء الاصطناعي:",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                FilterChip(
-                                    selected = !isOpenRouter,
-                                    onClick = {
-                                        val updatedModel = if (
-                                            draft.aiModelName.isBlank() ||
-                                            draft.aiModelName == AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL ||
-                                            draft.aiModelName == "openai/gpt-4o-mini"
-                                        ) {
-                                            AiTaskAssistantService.DEFAULT_GEMINI_MODEL
-                                        } else {
-                                            draft.aiModelName
-                                        }
-                                        draft = draft.copy(
-                                            aiProvider = AiTaskAssistantService.PROVIDER_GEMINI,
-                                            aiModelName = updatedModel
-                                        )
-                                    },
-                                    label = { Text("Gemini") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("provider_chip_gemini")
-                                )
-
-                                FilterChip(
-                                    selected = isOpenRouter,
-                                    onClick = {
-                                        val updatedModel = if (
-                                            draft.aiModelName.isBlank() ||
-                                            draft.aiModelName == AiTaskAssistantService.DEFAULT_GEMINI_MODEL
-                                        ) {
-                                            AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
-                                        } else {
-                                            draft.aiModelName
-                                        }
-                                        draft = draft.copy(
-                                            aiProvider = AiTaskAssistantService.PROVIDER_OPENROUTER,
-                                            aiModelName = updatedModel
-                                        )
-                                    },
-                                    label = { Text("OpenRouter") },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                                    ),
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .testTag("provider_chip_openrouter")
-                                )
-                            }
-
-                            // API Key Input with Visibility Toggle and Paste Button
-                            OutlinedTextField(
-                                value = activeApiKey,
-                                onValueChange = { newValue ->
-                                    draft = if (isOpenRouter) {
-                                        draft.copy(openRouterApiKey = newValue)
-                                    } else {
-                                        draft.copy(geminiApiKey = newValue)
-                                    }
-                                },
-                                label = {
-                                    Text(
-                                        if (isOpenRouter) {
-                                            "مفتاح OpenRouter"
-                                        } else {
-                                            "مفتاح Gemini"
-                                        }
-                                    )
-                                },
-                                placeholder = {
-                                    Text(if (isOpenRouter) "sk-or-v1-..." else "AIzaSy...")
-                                },
-                                visualTransformation = if (showApiKey) {
-                                    VisualTransformation.None
-                                } else {
-                                    PasswordVisualTransformation()
-                                },
-                                // A password field, so the keyboard does not learn the key or suggest it elsewhere.
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-                                trailingIcon = {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        IconButton(
-                                            onClick = { showApiKey = !showApiKey },
-                                            modifier = Modifier.testTag("toggle_api_key_visibility_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = if (showApiKey) {
-                                                    Icons.Default.VisibilityOff
-                                                } else {
-                                                    Icons.Default.Visibility
-                                                },
-                                                contentDescription = "إظهار أو إخفاء المفتاح"
-                                            )
-                                        }
-                                        IconButton(
-                                            onClick = {
-                                                val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
-                                                if (clipText.isNotEmpty()) {
-                                                    draft = if (isOpenRouter) {
-                                                        draft.copy(openRouterApiKey = clipText)
-                                                    } else {
-                                                        draft.copy(geminiApiKey = clipText)
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.testTag("paste_api_key_btn")
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.ContentPaste,
-                                                contentDescription = "لصق المفتاح"
-                                            )
-                                        }
-                                    }
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("ai_api_key_input"),
-                                singleLine = true
-                            )
-
-                            // Model Name Input
-                            OutlinedTextField(
-                                value = draft.aiModelName,
-                                onValueChange = { draft = draft.copy(aiModelName = it) },
-                                label = { Text("اسم النموذج") },
-                                supportingText = {
-                                    Text(
-                                        if (isOpenRouter) {
-                                            "الافتراضي لـ OpenRouter: ${AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL} أو openai/gpt-4o-mini"
-                                        } else {
-                                            "الافتراضي لـ Gemini: ${AiTaskAssistantService.DEFAULT_GEMINI_MODEL}"
-                                        }
-                                    )
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("ai_model_name_input"),
-                                singleLine = true
-                            )
-
-                            // Test Connection Button
-                            FilledTonalButton(
-                                onClick = { viewModel.testAiConnection(draft) },
-                                enabled = !isTestingAi,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .testTag("test_ai_connection_button"),
-                                shape = RoundedCornerShape(12.dp)
-                            ) {
-                                if (isTestingAi) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(18.dp),
-                                        strokeWidth = 2.dp
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text("جارٍ اختبار الاتصال...")
-                                } else {
-                                    Icon(Icons.Default.Bolt, contentDescription = null)
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("اختبار الاتصال بالذكاء الاصطناعي")
-                                }
-                            }
-                            }
                         }
+                    ) {
+                        RemindersSection(
+                            draft = draft,
+                            onChange = { draft = it },
+                            onSendTest = { type -> viewModel.sendTestNotification(context, type) }
+                        )
                     }
                 }
 
-            }
-        }
-    }
-}
-
-/** A switch that makes one kind of notification ring on the alarm volume. */
-@Composable
-private fun LoudSwitch(
-    checked: Boolean,
-    label: String = "يرن كالمنبّه حتى لو صوت الإشعارات منخفض",
-    onChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
-    }
-}
-
-/** Chooses the sound of each kind of notification, and whether focus and task reminders ring loudly. */
-@Composable
-private fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings) -> Unit) {
-    val context = LocalContext.current
-    val systemMode = draft.soundMode == "SYSTEM"
-    // Saveable: the picker is another activity, and ours may be recreated while it is open.
-    var picking by rememberSaveable { mutableStateOf<NabdaChannels.Kind?>(null) }
-    val notifier = LocalNotifier.current
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val kind = picking ?: return@rememberLauncherForActivityResult
-        picking = null
-        if (result.resultCode != android.app.Activity.RESULT_OK) return@rememberLauncherForActivityResult
-        @Suppress("DEPRECATION")
-        val uri = result.data?.getParcelableExtra<android.net.Uri>(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            ?: return@rememberLauncherForActivityResult
-        // A sound the app cannot read would be refused when a notification plays it.
-        val readable = runCatching { context.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false }.getOrDefault(false)
-        if (!readable) {
-            notifier.show("لا يمكن استخدام هذه النغمة، اختر نغمة أخرى")
-            return@rememberLauncherForActivityResult
-        }
-        onChange(draft.copy(customSounds = draft.customSounds + (kind.name to uri.toString())))
-    }
-
-    Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp)) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("أصوات الإشعارات", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                listOf("NABDA" to "أصوات نَبضة", "SYSTEM" to "صوت الهاتف للكل").forEachIndexed { index, (mode, label) ->
-                    SegmentedButton(
-                        selected = draft.soundMode == mode,
-                        onClick = { onChange(draft.copy(soundMode = mode)) },
-                        shape = SegmentedButtonDefaults.itemShape(index = index, count = 2)
-                    ) { Text(label) }
+                // 3. Sounds ("الأصوات")
+                item {
+                    SettingsAccordionCard(
+                        title = "الأصوات",
+                        summary = soundSummary(draft),
+                        expanded = soundsOpen,
+                        onToggle = { soundsOpen = !soundsOpen }
+                    ) {
+                        NotificationSoundsCard(
+                            draft = draft,
+                            onChange = { draft = it }
+                        )
+                    }
                 }
-            }
-            if (systemMode) {
-                Text(
-                    "كل الإشعارات بصوت إشعارات الهاتف.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Text(
-                    "اضغط على أي نوع لتختار له نغمة من نغمات الهاتف.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                NabdaChannels.choosable.forEach { kind ->
-                    val picked = draft.customSounds[kind.name]?.takeIf { it.isNotBlank() }
-                    // Reading a ringtone title touches the media store, so do it off the main thread.
-                    val soundName by produceState("نغمة نَبضة", picked) {
-                        value = picked?.let {
-                            withContext(Dispatchers.IO) {
-                                runCatching {
-                                    RingtoneManager.getRingtone(context, android.net.Uri.parse(it))?.getTitle(context)
-                                }.getOrNull()
+
+                // 4. Appearance ("المظهر والعرض")
+                item {
+                    SettingsAccordionCard(
+                        title = "المظهر والعرض",
+                        summary = appearanceSummary(draft),
+                        expanded = appearanceOpen,
+                        onToggle = { appearanceOpen = !appearanceOpen }
+                    ) {
+                        AppearanceSection(
+                            draft = draft,
+                            onChange = { draft = it },
+                            onImmediateChange = { updated ->
+                                draft = updated
+                                viewModel.updateSettings(updated)
                             }
-                        } ?: "نغمة نَبضة"
+                        )
                     }
-                    Row(
+                }
+
+                // 5. Optional AI Assistant ("المساعد الذكي")
+                item {
+                    SettingsAccordionCard(
+                        title = "المساعد الذكي",
+                        summary = aiSummary(draft),
+                        expanded = aiOpen,
+                        onToggle = { aiOpen = !aiOpen },
+                        modifier = Modifier.testTag("ai_settings_card")
+                    ) {
+                        AiSection(
+                            draft = draft,
+                            isTestingAi = isTestingAi,
+                            onChange = { draft = it },
+                            onTestConnection = { viewModel.testAiConnection(draft) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotificationPermissionCard(onGrantClick: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "تفعيل إذن الإشعارات الذكية",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "اسمح لتطبيق نَبضة بإرسال حكمة اليوم وتذكيرات المهام وصلة الرحم.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Button(
+                onClick = onGrantClick,
+                modifier = Modifier.testTag("grant_notifications_permission_button")
+            ) {
+                Text("السماح")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsAccordionCard(
+    title: String,
+    summary: String,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+    masterChecked: Boolean? = null,
+    onMasterCheckedChange: ((Boolean) -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "section_chevron"
+    )
+
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onToggle)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = summary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                if (masterChecked != null && onMasterCheckedChange != null) {
+                    Switch(
+                        checked = masterChecked,
+                        onCheckedChange = onMasterCheckedChange
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = if (expanded) "إغلاق" else "فتح",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(chevronRotation)
+                )
+            }
+
+            AnimatedVisibility(
+                visible = expanded,
+                enter = expandVertically() + fadeIn(),
+                exit = shrinkVertically() + fadeOut()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable {
-                                picking = kind
-                                picker.launch(
-                                    Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION or RingtoneManager.TYPE_ALARM)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, kind.nameAr)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                        .putExtra(
-                                            RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                                            picked?.let(android.net.Uri::parse)
-                                        )
-                                )
-                            }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(kind.nameAr, style = MaterialTheme.typography.bodyMedium)
-                            Text(soundName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                        }
-                        if (picked != null) {
-                            TextButton(onClick = { onChange(draft.copy(customSounds = draft.customSounds - kind.name)) }) {
-                                Text("نغمة نَبضة")
-                            }
-                        }
-                    }
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = content
+                    )
                 }
             }
-            HorizontalDivider()
-            Text(
-                "«يرن كالمنبّه» يُسمَع حتى لو كان صوت الإشعارات في الهاتف منخفضًا، لكن ليس في الوضع الصامت أو «عدم الإزعاج».",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            LoudSwitch(draft.loudFocus, label = "انتهاء جلسة التركيز والراحة يرن كالمنبّه") { onChange(draft.copy(loudFocus = it)) }
-            LoudSwitch(draft.loudTasks, label = "تذكير المهام ومواعيد المهام اليومية يرن كالمنبّه") { onChange(draft.copy(loudTasks = it)) }
         }
     }
 }
 
-/** A small preview of a theme (its page, card and accent colours) with its name. */
-@Composable
-private fun ThemeOption(
-    theme: AppTheme,
-    night: Boolean,
-    selected: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = if (night) theme.dark else theme.light
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                shape = RoundedCornerShape(14.dp)
-            )
-            .clickable(onClick = onClick)
-            .testTag("theme_option_${theme.name}")
-            .padding(vertical = 10.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(width = 56.dp, height = 34.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(colors.background)
-                .border(1.dp, colors.outlineVariant, RoundedCornerShape(9.dp))
-                .padding(5.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 30.dp, height = 8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(colors.surface)
-                    .align(Alignment.TopStart)
-            )
-            Box(
-                modifier = Modifier
-                    .size(14.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary)
-                    .align(Alignment.BottomEnd)
-            )
-            Box(
-                modifier = Modifier
-                    .size(width = 18.dp, height = 8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(colors.secondaryContainer)
-                    .align(Alignment.BottomStart)
-            )
-        }
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = theme.titleAr,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
-        )
+private fun worshipSummary(s: UserSettings): String {
+    val hasLocation = s.prayerLat != null && s.prayerLon != null
+    val parts = buildList {
+        if (s.prayerRemindersEnabled && hasLocation) add("الصلاة")
+        if (s.morningAzkarEnabled || s.eveningAzkarEnabled) add("الأذكار")
+        if (s.salawatEnabled) add("الصلاة على النبي ﷺ")
     }
+    return if (parts.isEmpty()) "متوقفة" else parts.joinToString(" · ")
 }
 
+private fun remindersSummary(s: UserSettings): String {
+    val parts = buildList {
+        if (s.quoteNotificationsEnabled) {
+            val quoteText = if (s.useRandomTimeForQuotes) {
+                "حكمة (عشوائي)"
+            } else {
+                "حكمة ${formatClock(s.quoteNotificationHour, s.quoteNotificationMinute)}"
+            }
+            add(quoteText)
+        }
+        if (s.contactNotificationsEnabled) {
+            val contactText = if (s.useRandomTimeForContacts) {
+                "صلة الرحم (عشوائي)"
+            } else {
+                "صلة الرحم ${formatClock(s.contactNotificationHour, s.contactNotificationMinute)}"
+            }
+            add(contactText)
+        }
+        if (s.habitAlertsEnabled) {
+            add("الانقطاع")
+        }
+    }
+    return if (parts.isEmpty()) "متوقفة" else parts.joinToString(" · ")
+}
+
+private fun soundSummary(s: UserSettings): String =
+    if (s.soundMode == "SYSTEM") "صوت الهاتف للكل" else "أصوات نَبضة"
+
+private fun appearanceSummary(s: UserSettings): String {
+    val modeLabel = when (s.themeMode) {
+        "LIGHT" -> "نهار"
+        "DARK" -> "ليل"
+        else -> "تلقائي"
+    }
+    val colorLabel = AppTheme.fromId(s.colorTheme).titleAr
+    return "$modeLabel · ألوان $colorLabel"
+}
+
+private fun aiSummary(s: UserSettings): String {
+    val provider = if (s.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER) {
+        "OpenRouter"
+    } else {
+        "Gemini"
+    }
+    return "اختياري · $provider"
+}
