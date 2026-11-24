@@ -69,12 +69,14 @@ object NabdaNotificationEngine {
     const val ACTION_FIXED_DONE = "$PREFIX.ACTION_FIXED_DONE"
     const val ACTION_AZKAR_DISMISS = "$PREFIX.ACTION_AZKAR_DISMISS"
     const val ACTION_AZKAR_SNOOZE = "$PREFIX.ACTION_AZKAR_SNOOZE"
+    const val ACTION_PRAYER_STOP = "$PREFIX.ACTION_PRAYER_STOP"
     val buttonActions = setOf(
         ACTION_TASK_DONE,
         ACTION_TASK_SNOOZE,
         ACTION_FIXED_DONE,
         ACTION_AZKAR_DISMISS,
-        ACTION_AZKAR_SNOOZE
+        ACTION_AZKAR_SNOOZE,
+        ACTION_PRAYER_STOP
     )
     private const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
     private const val SNOOZE_MINUTES = 15
@@ -276,12 +278,19 @@ object NabdaNotificationEngine {
                 } else {
                     "حان الآن موعد صلاة ${prayer.nameAr}"
                 }
+                val id = REQUEST_PRAYER_BASE + prayer.bit
+                val kind = if (prayer == Prayer.FAJR && settings.fajrAdhanEnabled && BuiltInSounds.hasFajrAdhan(context)) {
+                    NabdaChannels.Kind.PRAYER_FAJR
+                } else {
+                    NabdaChannels.Kind.PRAYER
+                }
                 postNotification(
                     context = context,
-                    kind = NabdaChannels.Kind.PRAYER,
-                    notificationId = REQUEST_PRAYER_BASE + prayer.bit,
+                    kind = kind,
+                    notificationId = id,
                     title = "صلاة ${prayer.nameAr}",
-                    body = body
+                    body = body,
+                    actions = listOf(buttonAction(context, ACTION_PRAYER_STOP, id, prayer.name, "إيقاف الأذان"))
                 )
             }
             ACTION_SALAWAT_REMINDER -> {
@@ -641,6 +650,7 @@ object NabdaNotificationEngine {
                 if (!done) repository.toggleFixedTaskCompletion(taskId, todayId, currentlyCompleted = false)
             }
             ACTION_AZKAR_DISMISS -> Unit
+            ACTION_PRAYER_STOP -> Unit
             ACTION_AZKAR_SNOOZE -> {
                 val snoozeCode = if (taskId == AZKAR_MORNING) {
                     REQUEST_AZKAR_SNOOZE_MORNING

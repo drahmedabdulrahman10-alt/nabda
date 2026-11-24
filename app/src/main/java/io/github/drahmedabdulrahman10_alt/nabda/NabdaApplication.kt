@@ -43,7 +43,9 @@ class NabdaApplication : Application() {
                         it.loudQuotes,
                         it.loudContacts,
                         it.loudHabits,
-                        it.loudPrayer
+                        it.loudPrayer,
+                        it.loudSalawat,
+                        it.fajrAdhanEnabled
                     )
                 }
                 .collect { NabdaChannels.syncFromSettings(this@NabdaApplication, it) }

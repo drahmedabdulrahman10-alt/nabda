@@ -177,11 +177,13 @@ object SettingsJson {
         put("prayerEnabledMask", s.prayerEnabledMask and Prayer.ALL_MASK)
         put("prayerLeadMinutes", s.prayerLeadMinutes.coerceIn(0, 60))
         put("loudPrayer", s.loudPrayer)
+        put("fajrAdhanEnabled", s.fajrAdhanEnabled)
         put("prayerStatusNotification", s.prayerStatusNotification)
         put("salawatEnabled", s.salawatEnabled)
         put("salawatIntervalMinutes", s.salawatIntervalMinutes.coerceIn(5, 720))
         put("salawatStartMinute", s.salawatStartMinute.coerceIn(0, 1439))
         put("salawatEndMinute", s.salawatEndMinute.coerceIn(0, 1439))
+        put("loudSalawat", s.loudSalawat)
         put("morningAzkarEnabled", s.morningAzkarEnabled)
         put("eveningAzkarEnabled", s.eveningAzkarEnabled)
         put("morningAzkarAfterFajrMinutes", s.morningAzkarAfterFajrMinutes.coerceIn(0, 180))
@@ -270,11 +272,13 @@ object SettingsJson {
             prayerEnabledMask = o.optInt("prayerEnabledMask", d.prayerEnabledMask) and Prayer.ALL_MASK,
             prayerLeadMinutes = o.optInt("prayerLeadMinutes", d.prayerLeadMinutes).coerceIn(0, 60),
             loudPrayer = o.optBoolean("loudPrayer", d.loudPrayer),
+            fajrAdhanEnabled = o.optBoolean("fajrAdhanEnabled", d.fajrAdhanEnabled),
             prayerStatusNotification = o.optBoolean("prayerStatusNotification", d.prayerStatusNotification),
             salawatEnabled = o.optBoolean("salawatEnabled", d.salawatEnabled),
             salawatIntervalMinutes = o.optInt("salawatIntervalMinutes", d.salawatIntervalMinutes).coerceIn(5, 720),
             salawatStartMinute = o.optInt("salawatStartMinute", d.salawatStartMinute).coerceIn(0, 1439),
             salawatEndMinute = o.optInt("salawatEndMinute", d.salawatEndMinute).coerceIn(0, 1439),
+            loudSalawat = o.optBoolean("loudSalawat", d.loudSalawat),
             morningAzkarEnabled = o.optBoolean("morningAzkarEnabled", d.morningAzkarEnabled),
             eveningAzkarEnabled = o.optBoolean("eveningAzkarEnabled", d.eveningAzkarEnabled),
             morningAzkarAfterFajrMinutes = o.optInt("morningAzkarAfterFajrMinutes", d.morningAzkarAfterFajrMinutes).coerceIn(0, 180),

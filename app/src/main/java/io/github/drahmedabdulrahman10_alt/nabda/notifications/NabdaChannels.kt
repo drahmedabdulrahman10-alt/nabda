@@ -43,6 +43,7 @@ object NabdaChannels {
         FOCUS_END("focus_end", "انتهاء جلسة التركيز", R.raw.sound_focus_end, true),
         BREAK_END("break_end", "انتهاء الراحة", R.raw.sound_break_end, true),
         PRAYER("prayer", "الصلاة", R.raw.sound_task_bell, true),
+        PRAYER_FAJR("prayer_fajr", "صلاة الفجر", R.raw.sound_task_bell, true),
         SALAWAT("salawat", "الصلاة على النبي ﷺ", R.raw.sound_gentle, false),
         AZKAR("azkar", "الأذكار", R.raw.sound_gentle, true),
         PRAYER_STATUS("prayer_status", "الصلاة القادمة", 0, false, silent = true);
@@ -52,7 +53,16 @@ object NabdaChannels {
     }
 
     /** Kinds shown in settings for choosing a sound, in display order. */
-    val choosable = listOf(Kind.FOCUS_END, Kind.BREAK_END, Kind.TASKS, Kind.PRAYER, Kind.HABITS, Kind.QUOTES, Kind.CONTACTS)
+    val choosable = listOf(
+        Kind.FOCUS_END,
+        Kind.BREAK_END,
+        Kind.TASKS,
+        Kind.PRAYER,
+        Kind.SALAWAT,
+        Kind.HABITS,
+        Kind.QUOTES,
+        Kind.CONTACTS
+    )
 
     private const val PREFS = "nabda_sound"
     private const val KEY_MODE = "mode"
@@ -68,8 +78,22 @@ object NabdaChannels {
     fun soundFor(context: Context, kind: Kind): Uri {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (p.getString(KEY_MODE, "NABDA") == "SYSTEM") return Settings.System.DEFAULT_NOTIFICATION_URI
-        return p.getString("sound_${kind.soundOwner.name}", null)?.takeIf { it.isNotBlank() }?.let(Uri::parse)
-            ?: nabdaSound(context, kind)
+        if (kind == Kind.PRAYER_FAJR) {
+            return BuiltInSounds.fajrUri(context) ?: nabdaSound(context, kind)
+        }
+        val owner = kind.soundOwner
+        val stored = p.getString("sound_${owner.name}", null)?.takeIf { it.isNotBlank() }
+        val group = BuiltInSounds.groupFor(owner)
+        if (group != null) {
+            val available = BuiltInSounds.availableByKey(context, group)
+            val builtInKey = BuiltInSounds.selectBuiltInKey(group, stored, available.keys)
+            if (builtInKey != null) return available.getValue(builtInKey).uri
+            if (stored == null || stored == BuiltInSounds.NABDA_TONE_KEY || BuiltInSounds.isBuiltInKey(stored)) {
+                return nabdaSound(context, kind)
+            }
+            return Uri.parse(stored)
+        }
+        return stored?.let(Uri::parse) ?: nabdaSound(context, kind)
     }
 
     private fun soundKey(context: Context, kind: Kind): String {
@@ -86,8 +110,9 @@ object NabdaChannels {
     fun resolve(context: Context, kind: Kind): String = channelId(context, kind, isLoud(context, kind))
 
     fun isLoud(context: Context, kind: Kind): Boolean {
-        if (kind == Kind.SALAWAT || kind.silent) return false
-        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, kind.high)
+        if (kind.silent) return false
+        val defaultLoud = kind.high || kind == Kind.SALAWAT
+        return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, defaultLoud)
     }
 
     /** Copies the sound choices from the settings, where the user changes them, and updates the channels. */
@@ -101,7 +126,8 @@ object NabdaChannels {
             .putBoolean(Kind.FOCUS_END.name, s.loudFocus)
             .putBoolean(Kind.BREAK_END.name, s.loudFocus)
             .putBoolean(Kind.PRAYER.name, s.loudPrayer)
-            .putBoolean(Kind.SALAWAT.name, false)
+            .putBoolean(Kind.PRAYER_FAJR.name, s.loudPrayer)
+            .putBoolean(Kind.SALAWAT.name, s.loudSalawat)
             .putBoolean(Kind.AZKAR.name, s.loudPrayer)
             .putBoolean(Kind.PRAYER_STATUS.name, false)
             .putString(KEY_MODE, s.soundMode)

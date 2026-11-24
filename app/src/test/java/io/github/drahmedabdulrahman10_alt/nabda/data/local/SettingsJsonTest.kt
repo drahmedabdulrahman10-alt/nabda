@@ -37,7 +37,11 @@ class SettingsJsonTest {
             loudContacts = true,
             loudHabits = true,
             soundMode = "SYSTEM",
-            customSounds = mapOf("QUOTES" to "content://media/1", "PRAYER" to "content://media/2"),
+            customSounds = mapOf(
+                "QUOTES" to "content://media/1",
+                "PRAYER" to "adhan_refaat",
+                "SALAWAT" to "salawat_2"
+            ),
             aiProvider = "OPENROUTER",
             aiModelName = "some/model",
             whatsAppMessage = "سلام يا {الاسم}",
@@ -50,11 +54,13 @@ class SettingsJsonTest {
             prayerEnabledMask = 0b10101,
             prayerLeadMinutes = 10,
             loudPrayer = false,
+            fajrAdhanEnabled = false,
             prayerStatusNotification = false,
             salawatEnabled = true,
             salawatIntervalMinutes = 45,
             salawatStartMinute = 9 * 60,
             salawatEndMinute = 21 * 60,
+            loudSalawat = false,
             morningAzkarEnabled = true,
             eveningAzkarEnabled = true,
             morningAzkarAfterFajrMinutes = 25,
@@ -94,11 +100,13 @@ class SettingsJsonTest {
         assertEquals(31, loaded.prayerEnabledMask)
         assertEquals(0, loaded.prayerLeadMinutes)
         assertEquals(true, loaded.loudPrayer)
+        assertEquals(true, loaded.fajrAdhanEnabled)
         assertEquals(true, loaded.prayerStatusNotification)
         assertEquals(false, loaded.salawatEnabled)
         assertEquals(30, loaded.salawatIntervalMinutes)
         assertEquals(8 * 60, loaded.salawatStartMinute)
         assertEquals(22 * 60, loaded.salawatEndMinute)
+        assertEquals(true, loaded.loudSalawat)
         assertEquals(false, loaded.morningAzkarEnabled)
         assertEquals(false, loaded.eveningAzkarEnabled)
         assertEquals(20, loaded.morningAzkarAfterFajrMinutes)
