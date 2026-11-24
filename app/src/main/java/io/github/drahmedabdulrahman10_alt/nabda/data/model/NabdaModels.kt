@@ -164,6 +164,7 @@ data class UserSettings(
     val prayerEnabledMask: Int = 31,
     val prayerLeadMinutes: Int = 0,
     val loudPrayer: Boolean = true,
+    val prayerStatusNotification: Boolean = true,
     val salawatEnabled: Boolean = false,
     val salawatIntervalMinutes: Int = 30,
     val salawatStartMinute: Int = 8 * 60,

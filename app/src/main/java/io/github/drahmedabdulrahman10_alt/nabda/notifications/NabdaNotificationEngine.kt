@@ -1,12 +1,11 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
-import io.github.drahmedabdulrahman10_alt.nabda.util.AsrMadhab
 import io.github.drahmedabdulrahman10_alt.nabda.util.Prayer
-import io.github.drahmedabdulrahman10_alt.nabda.util.PrayerMethod
-import io.github.drahmedabdulrahman10_alt.nabda.util.calculatePrayerTimes
+import io.github.drahmedabdulrahman10_alt.nabda.util.calculateDayPairPrayerTimes
 import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.minutesLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.nextSalawatTriggerMillis
+import io.github.drahmedabdulrahman10_alt.nabda.util.wallClockEpochMillis
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.dialIntent
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.whatsAppIntent
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
@@ -31,7 +30,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
-import java.util.TimeZone
 import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -444,6 +442,7 @@ object NabdaNotificationEngine {
 
         reschedulePrayersAndAzkar(context, settings, prefs, alarmManager, now)
         rescheduleSalawat(context, settings, prefs, alarmManager, now)
+        PrayerStatusNotification.refresh(context, settings)
     }
 
     private fun reschedulePrayersAndAzkar(
@@ -453,26 +452,13 @@ object NabdaNotificationEngine {
         alarmManager: AlarmManager?,
         now: Long
     ) {
-        val lat = settings.prayerLat
-        val lon = settings.prayerLon
-        val hasLocation = lat != null && lon != null
-
-        val zoneId = ZoneId.systemDefault()
-        val timeZone = TimeZone.getDefault()
-        val today = LocalDate.now(zoneId)
-        val tomorrow = today.plusDays(1)
-        val method = PrayerMethod.fromString(settings.prayerMethod)
-        val madhab = AsrMadhab.fromString(settings.asrMadhab)
-        val todayTimes = if (hasLocation) {
-            calculatePrayerTimes(today, lat!!, lon!!, timeZone, method, madhab)
-        } else {
-            null
-        }
-        val tomorrowTimes = if (hasLocation) {
-            calculatePrayerTimes(tomorrow, lat!!, lon!!, timeZone, method, madhab)
-        } else {
-            null
-        }
+        val pair = calculateDayPairPrayerTimes(settings, now)
+        val hasLocation = pair != null
+        val zoneId = pair?.zoneId ?: ZoneId.systemDefault()
+        val today = pair?.today ?: LocalDate.now(zoneId)
+        val tomorrow = pair?.tomorrow ?: today.plusDays(1)
+        val todayTimes = pair?.todayTimes
+        val tomorrowTimes = pair?.tomorrowTimes
 
         val lead = settings.prayerLeadMinutes.coerceIn(0, 60)
         for (prayer in Prayer.entries) {
@@ -571,16 +557,6 @@ object NabdaNotificationEngine {
             intervalMinutes = settings.salawatIntervalMinutes
         )
         setAlarm(context, triggerAt, salawatPendingIntent(context, triggerAt))
-    }
-
-    private fun wallClockEpochMillis(date: LocalDate, minuteOfDay: Int, zoneId: ZoneId): Long {
-        val dayDelta = Math.floorDiv(minuteOfDay, 1440).toLong()
-        val modMinute = Math.floorMod(minuteOfDay, 1440)
-        return date.plusDays(dayDelta)
-            .atTime(modMinute / 60, modMinute % 60)
-            .atZone(zoneId)
-            .toInstant()
-            .toEpochMilli()
     }
 
     private fun prayerPendingIntent(context: Context, prayer: Prayer, triggerAt: Long?): PendingIntent =

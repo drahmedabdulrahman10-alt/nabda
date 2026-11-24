@@ -177,6 +177,7 @@ object SettingsJson {
         put("prayerEnabledMask", s.prayerEnabledMask and Prayer.ALL_MASK)
         put("prayerLeadMinutes", s.prayerLeadMinutes.coerceIn(0, 60))
         put("loudPrayer", s.loudPrayer)
+        put("prayerStatusNotification", s.prayerStatusNotification)
         put("salawatEnabled", s.salawatEnabled)
         put("salawatIntervalMinutes", s.salawatIntervalMinutes.coerceIn(5, 720))
         put("salawatStartMinute", s.salawatStartMinute.coerceIn(0, 1439))
@@ -269,6 +270,7 @@ object SettingsJson {
             prayerEnabledMask = o.optInt("prayerEnabledMask", d.prayerEnabledMask) and Prayer.ALL_MASK,
             prayerLeadMinutes = o.optInt("prayerLeadMinutes", d.prayerLeadMinutes).coerceIn(0, 60),
             loudPrayer = o.optBoolean("loudPrayer", d.loudPrayer),
+            prayerStatusNotification = o.optBoolean("prayerStatusNotification", d.prayerStatusNotification),
             salawatEnabled = o.optBoolean("salawatEnabled", d.salawatEnabled),
             salawatIntervalMinutes = o.optInt("salawatIntervalMinutes", d.salawatIntervalMinutes).coerceIn(5, 720),
             salawatStartMinute = o.optInt("salawatStartMinute", d.salawatStartMinute).coerceIn(0, 1439),

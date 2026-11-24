@@ -1,6 +1,9 @@
 package io.github.drahmedabdulrahman10_alt.nabda.util
 
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 import java.util.TimeZone
 import kotlin.math.PI
 import kotlin.math.abs
@@ -81,6 +84,47 @@ data class PrayerTimes(
 fun timezoneOffsetHours(date: LocalDate, timeZone: TimeZone = TimeZone.getDefault()): Double {
     val noonEpochMs = date.atTime(12, 0).atZone(timeZone.toZoneId()).toInstant().toEpochMilli()
     return timeZone.getOffset(noonEpochMs) / 3_600_000.0
+}
+
+data class DayPairPrayerTimes(
+    val today: LocalDate,
+    val tomorrow: LocalDate,
+    val todayTimes: PrayerTimes,
+    val tomorrowTimes: PrayerTimes,
+    val zoneId: ZoneId
+)
+
+/** Today's and tomorrow's prayer times from [settings], or null when location is unset. */
+fun calculateDayPairPrayerTimes(
+    settings: UserSettings,
+    nowMillis: Long = System.currentTimeMillis(),
+    zoneId: ZoneId = ZoneId.systemDefault(),
+    timeZone: TimeZone = TimeZone.getDefault()
+): DayPairPrayerTimes? {
+    val lat = settings.prayerLat ?: return null
+    val lon = settings.prayerLon ?: return null
+    if (!lat.isFinite() || !lon.isFinite()) return null
+    val today = Instant.ofEpochMilli(nowMillis).atZone(zoneId).toLocalDate()
+    val tomorrow = today.plusDays(1)
+    val method = PrayerMethod.fromString(settings.prayerMethod)
+    val madhab = AsrMadhab.fromString(settings.asrMadhab)
+    return DayPairPrayerTimes(
+        today = today,
+        tomorrow = tomorrow,
+        todayTimes = calculatePrayerTimes(today, lat, lon, timeZone, method, madhab),
+        tomorrowTimes = calculatePrayerTimes(tomorrow, lat, lon, timeZone, method, madhab),
+        zoneId = zoneId
+    )
+}
+
+fun wallClockEpochMillis(date: LocalDate, minuteOfDay: Int, zoneId: ZoneId): Long {
+    val dayDelta = Math.floorDiv(minuteOfDay, 1440).toLong()
+    val modMinute = Math.floorMod(minuteOfDay, 1440)
+    return date.plusDays(dayDelta)
+        .atTime(modMinute / 60, modMinute % 60)
+        .atZone(zoneId)
+        .toInstant()
+        .toEpochMilli()
 }
 
 /**

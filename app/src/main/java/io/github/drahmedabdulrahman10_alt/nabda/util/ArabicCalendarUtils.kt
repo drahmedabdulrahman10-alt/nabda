@@ -231,6 +231,14 @@ object ArabicCalendarUtils {
         return "${cal.get(Calendar.DAY_OF_MONTH)} ${gregorianMonths[cal.get(Calendar.MONTH)]}"
     }
 
+    /** Weekday, day and month, e.g. "الثلاثاء 24 نوفمبر". */
+    fun formatDayAndMonthArabic(date: Date): String {
+        val cal = Calendar.getInstance()
+        cal.time = date
+        val dayName = arabicDayNames[cal.get(Calendar.DAY_OF_WEEK)] ?: ""
+        return "$dayName ${cal.get(Calendar.DAY_OF_MONTH)} ${gregorianMonths[cal.get(Calendar.MONTH)]}".trim()
+    }
+
     /**
      * Formats Hijri date using Umm Al-Qura calendar, e.g. "22 ربيع الأول 1448 هـ".
      */

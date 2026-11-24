@@ -50,7 +50,11 @@ class TodayWidgetProvider : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_MIDNIGHT) {
-            runAsync { update(context.applicationContext) }
+            val appContext = context.applicationContext
+            runAsync {
+                update(appContext)
+                NabdaNotificationEngine.rescheduleAll(appContext)
+            }
             return
         }
         if (intent.action != ACTION_TOGGLE_TASK && intent.action != ACTION_TOGGLE_FIXED) {
@@ -95,7 +99,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         private const val REQUEST_MIDNIGHT = 4001
 
         /** Redraws the widget just after midnight, so it never shows yesterday's tasks for long. */
-        private fun scheduleMidnight(context: Context) {
+        internal fun scheduleMidnight(context: Context) {
             val next = Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, 1)
                 set(Calendar.HOUR_OF_DAY, 0)

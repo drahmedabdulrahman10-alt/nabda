@@ -21,6 +21,13 @@ class NabdaNotificationReceiver : BroadcastReceiver() {
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             try {
+                if (action == PrayerStatusNotification.ACTION_REFRESH ||
+                    action == PrayerStatusNotification.ACTION_DISMISSED
+                ) {
+                    val triggerAt = intent.getLongExtra(PrayerStatusNotification.EXTRA_TRIGGER_AT, 0L)
+                    PrayerStatusNotification.refresh(appContext, minNowMillis = triggerAt)
+                    return@launch
+                }
                 if (action in NabdaNotificationEngine.reminderActions) {
                     NabdaNotificationEngine.deliver(appContext, action, intent)
                 } else if (action in NabdaNotificationEngine.buttonActions) {

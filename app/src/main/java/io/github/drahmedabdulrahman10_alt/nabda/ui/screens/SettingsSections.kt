@@ -360,6 +360,25 @@ private fun PrayerRemindersSubSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {
+                Text("إشعار ثابت بالصلاة القادمة", style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = "يظهر دائمًا في الإشعارات بعدّاد للصلاة القادمة",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Switch(
+                checked = draft.prayerStatusNotification,
+                onCheckedChange = { onChange(draft.copy(prayerStatusNotification = it)) }
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text("تفعيل تذكير الصلاة", style = MaterialTheme.typography.bodyMedium)
                 if (!hasLocation) {
                     Text(

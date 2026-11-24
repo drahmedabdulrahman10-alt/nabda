@@ -50,6 +50,7 @@ class SettingsJsonTest {
             prayerEnabledMask = 0b10101,
             prayerLeadMinutes = 10,
             loudPrayer = false,
+            prayerStatusNotification = false,
             salawatEnabled = true,
             salawatIntervalMinutes = 45,
             salawatStartMinute = 9 * 60,
@@ -93,6 +94,7 @@ class SettingsJsonTest {
         assertEquals(31, loaded.prayerEnabledMask)
         assertEquals(0, loaded.prayerLeadMinutes)
         assertEquals(true, loaded.loudPrayer)
+        assertEquals(true, loaded.prayerStatusNotification)
         assertEquals(false, loaded.salawatEnabled)
         assertEquals(30, loaded.salawatIntervalMinutes)
         assertEquals(8 * 60, loaded.salawatStartMinute)

@@ -28,7 +28,13 @@ import kotlinx.coroutines.launch
  */
 object NabdaChannels {
 
-    enum class Kind(val baseId: String, val nameAr: String, val soundRes: Int, val high: Boolean) {
+    enum class Kind(
+        val baseId: String,
+        val nameAr: String,
+        val soundRes: Int,
+        val high: Boolean,
+        val silent: Boolean = false
+    ) {
         QUOTES("quotes", "حكمة اليوم", R.raw.sound_gentle, false),
         CONTACTS("contacts", "تذكير صلة الرحم", R.raw.sound_gentle, false),
         HABITS("habits", "الانقطاع عن المهام اليومية", R.raw.sound_gentle, false),
@@ -38,7 +44,8 @@ object NabdaChannels {
         BREAK_END("break_end", "انتهاء الراحة", R.raw.sound_break_end, true),
         PRAYER("prayer", "الصلاة", R.raw.sound_task_bell, true),
         SALAWAT("salawat", "الصلاة على النبي ﷺ", R.raw.sound_gentle, false),
-        AZKAR("azkar", "الأذكار", R.raw.sound_gentle, true);
+        AZKAR("azkar", "الأذكار", R.raw.sound_gentle, true),
+        PRAYER_STATUS("prayer_status", "الصلاة القادمة", 0, false, silent = true);
 
         /** The kind whose sound choice this one follows (daily-task times share the task reminder sound). */
         val soundOwner: Kind get() = if (this == FIXED_TASKS) TASKS else this
@@ -66,18 +73,20 @@ object NabdaChannels {
     }
 
     private fun soundKey(context: Context, kind: Kind): String {
+        if (kind.silent) return ""
         val sound = soundFor(context, kind)
         return if (sound == nabdaSound(context, kind)) "" else "_" + Integer.toHexString(sound.toString().hashCode())
     }
 
     fun channelId(context: Context, kind: Kind, loud: Boolean) =
-        kind.baseId + (if (loud) "_loud" else "_v2") + soundKey(context, kind)
+        if (kind.silent) "${kind.baseId}_v3"
+        else kind.baseId + (if (loud) "_loud" else "_v2") + soundKey(context, kind)
 
     /** The channel to post on for a kind, following the user's choices. */
     fun resolve(context: Context, kind: Kind): String = channelId(context, kind, isLoud(context, kind))
 
     fun isLoud(context: Context, kind: Kind): Boolean {
-        if (kind == Kind.SALAWAT) return false
+        if (kind == Kind.SALAWAT || kind.silent) return false
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(kind.name, kind.high)
     }
 
@@ -94,6 +103,7 @@ object NabdaChannels {
             .putBoolean(Kind.PRAYER.name, s.loudPrayer)
             .putBoolean(Kind.SALAWAT.name, false)
             .putBoolean(Kind.AZKAR.name, s.loudPrayer)
+            .putBoolean(Kind.PRAYER_STATUS.name, false)
             .putString(KEY_MODE, s.soundMode)
         choosable.forEach { kind -> edit.putString("sound_${kind.name}", s.customSounds[kind.name].orEmpty()) }
         edit.commit()
@@ -103,21 +113,35 @@ object NabdaChannels {
     fun ensureCreated(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val wanted = Kind.entries.flatMap { kind ->
-            listOf(false, true).map { loud ->
-                NotificationChannel(
-                    channelId(context, kind, loud),
-                    if (loud) "${kind.nameAr} (يرن كالمنبّه)" else kind.nameAr,
-                    if (kind.high || loud) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
-                ).apply {
-                    setSound(
-                        soundFor(context, kind),
-                        AudioAttributes.Builder()
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                            .setUsage(if (loud) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
-                            .build()
-                    )
-                    enableVibration(true)
-                    vibrationPattern = VIBRATION
+            if (kind.silent) {
+                listOf(
+                    NotificationChannel(
+                        channelId(context, kind, false),
+                        kind.nameAr,
+                        NotificationManager.IMPORTANCE_DEFAULT
+                    ).apply {
+                        setSound(null, null)
+                        enableVibration(false)
+                        setShowBadge(false)
+                    }
+                )
+            } else {
+                listOf(false, true).map { loud ->
+                    NotificationChannel(
+                        channelId(context, kind, loud),
+                        if (loud) "${kind.nameAr} (يرن كالمنبّه)" else kind.nameAr,
+                        if (kind.high || loud) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
+                    ).apply {
+                        setSound(
+                            soundFor(context, kind),
+                            AudioAttributes.Builder()
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setUsage(if (loud) AudioAttributes.USAGE_ALARM else AudioAttributes.USAGE_NOTIFICATION)
+                                .build()
+                        )
+                        enableVibration(true)
+                        vibrationPattern = VIBRATION
+                    }
                 }
             }
         }
@@ -159,6 +183,7 @@ object NabdaChannels {
 
     /** Forgets the sound picked for [kind]; false if there was none. */
     private fun dropCustomSound(context: Context, kind: Kind): Boolean {
+        if (kind.silent) return false
         val owner = kind.soundOwner
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (prefs.getString("sound_${owner.name}", null).isNullOrBlank()) return false
