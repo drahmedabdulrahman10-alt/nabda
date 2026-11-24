@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Single-colour app icon mark for themed icons (Android 13+): a gold crescent and star with one heartbeat across it.
+<!-- Single-colour app icon mark for themed icons (Android 13+): the heartbeat ن with its dot.
      Drawn on the 108 adaptive-icon canvas, inside the 66-unit safe circle. Master: docs/logo/nabda-icon.svg -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
@@ -7,16 +7,13 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M42.92,34.7 A24,24 0 1,0 75.3,67.08 A23,23 0 1,1 42.92,34.7 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M72,25.5 L73.8,30.2 L78.5,32 L73.8,33.8 L72,38.5 L70.2,33.8 L65.5,32 L70.2,30.2 Z" />
-    <path
         android:fillColor="#00000000"
         android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="4.2"
+        android:strokeWidth="5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M22,58 H40 L45,40 L50.5,70 L56,48 L60,61 L63.5,58 H86" />
+        android:pathData="M27,52 H31 L34.5,41 L38.5,61 L42,52 A18.5,18.5 0 0,0 79,52" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M60.5,38 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" />
 </vector>
