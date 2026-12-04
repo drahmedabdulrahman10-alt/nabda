@@ -113,6 +113,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ReminderProblemBanner
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchPhoneDialer
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ErrorRetry
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchWhatsAppChat
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.reminderProblem
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AmiriFontFamily
@@ -188,7 +189,7 @@ fun TodayScreen(
     if (data == null) {
         Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             if (uiState is UiState.Error) {
-                Text(uiState.message, color = MaterialTheme.colorScheme.error)
+                ErrorRetry(uiState.message, onRetry = viewModel::retryLoad)
             }
         }
         return
@@ -967,7 +968,7 @@ private fun TaskRow(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(36.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
                             .clickable(onClickLabel = "تغيير الأولوية", onClick = onCyclePriority)
                     ) {

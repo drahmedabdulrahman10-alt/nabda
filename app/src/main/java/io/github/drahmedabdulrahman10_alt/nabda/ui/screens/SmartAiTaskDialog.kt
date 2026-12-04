@@ -174,6 +174,11 @@ fun SmartAiTaskDialog(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
+                            // The text is still here, so a network slip needs only one tap.
+                            TextButton(
+                                onClick = { onAnalyzeAndAdd(inputText) },
+                                enabled = inputText.isNotBlank() && !isParsing
+                            ) { Text("إعادة المحاولة") }
                             TextButton(
                                 onClick = onOpenAiSettings,
                                 modifier = Modifier.testTag("open_ai_settings_from_dialog_btn")

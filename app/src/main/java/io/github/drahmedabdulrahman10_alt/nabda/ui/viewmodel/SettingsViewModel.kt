@@ -10,6 +10,8 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -30,14 +32,24 @@ class SettingsViewModel(
     private val _isTestingAiConnection = MutableStateFlow(false)
     val isTestingAiConnection: StateFlow<Boolean> = _isTestingAiConnection.asStateFlow()
 
-    val settingsState: StateFlow<UiState<UserSettings>> = repository.observeUserSettings()
-        .map<UserSettings?, UiState<UserSettings>> { settings ->
-            UiState.Success(settings ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID))
-        }
-        .catch { e ->
-            Log.w(TAG, "Error observing user settings", e)
-            emit(UiState.Error(e.localizedMessage ?: "تعذّر تحميل الإعدادات"))
-        }
+    // Bumped by «إعادة المحاولة» to read everything again after a failed load.
+    private val reload = MutableStateFlow(0)
+
+    fun retryLoad() {
+        reload.value++
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val settingsState: StateFlow<UiState<UserSettings>> = reload.flatMapLatest {
+        repository.observeUserSettings()
+            .map<UserSettings?, UiState<UserSettings>> { settings ->
+                UiState.Success(settings ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID))
+            }
+            .catch { e ->
+                Log.w(TAG, "Error observing user settings", e)
+                emit(UiState.Error(e.localizedMessage ?: "تعذّر تحميل الإعدادات"))
+            }
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),

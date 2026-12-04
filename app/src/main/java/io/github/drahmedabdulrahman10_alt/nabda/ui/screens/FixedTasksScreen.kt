@@ -206,18 +206,24 @@ fun FixedTasksScreen(
                         WEEK_DAY_LETTERS.forEachIndexed { index, letter ->
                             val bit = 1 shl index
                             val selected = weekDays and bit != 0
-                            Surface(
-                                shape = CircleShape,
-                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            // The circle stays small; the whole column around it takes the tap.
+                            Box(
+                                contentAlignment = Alignment.Center,
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
+                                    .weight(1f)
+                                    .height(48.dp)
+                                    .clip(RoundedCornerShape(12.dp))
                                     .clickable {
                                         val next = weekDays xor bit
                                         if (next != 0) weekDays = next
                                     }
                                     .testTag("habit_day_$index")
+                            ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
@@ -226,6 +232,7 @@ fun FixedTasksScreen(
                                         style = MaterialTheme.typography.labelLarge
                                     )
                                 }
+                            }
                             }
                         }
                     }

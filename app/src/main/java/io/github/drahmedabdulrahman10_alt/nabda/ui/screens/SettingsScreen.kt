@@ -57,6 +57,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupManager
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ErrorRetry
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.SettingsViewModel
@@ -95,7 +96,7 @@ fun SettingsScreen(
         }
         is UiState.Error -> {
             Box(modifier = modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(settingsState.message, color = MaterialTheme.colorScheme.error)
+                ErrorRetry(settingsState.message, onRetry = viewModel::retryLoad)
             }
         }
         is UiState.Success -> {

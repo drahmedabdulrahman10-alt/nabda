@@ -24,6 +24,8 @@ import java.util.Date
 import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -115,33 +117,43 @@ class DailyTasksViewModel(
         val quotes: List<Quote>
     )
 
-    val uiState: StateFlow<UiState<DailyScreenData>> = combine(
-        combine(
-            repository.observeTasks(),
-            repository.observeFixedTasks(),
-            repository.observeFixedTaskCompletions(),
-            ::TaskStreams
-        ),
-        combine(
-            repository.observeContacts(),
-            repository.observePinnedContactCompletions(),
-            repository.observeQuotes(),
-            ::PeopleStreams
-        ),
-        repository.observeUserSettings(),
-        _selectedDayId,
-        todayId
-    ) { taskStreams, people, settings, dayId, today ->
-        val effectiveSettings = settings ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
-        latestSettings.value = effectiveSettings
-        UiState.Success(buildDailyScreenData(taskStreams, people, dayId, today, effectiveSettings))
-            as UiState<DailyScreenData>
+    // Bumped by «إعادة المحاولة» to read everything again after a failed load.
+    private val reload = MutableStateFlow(0)
+
+    fun retryLoad() {
+        reload.value++
     }
-        .flowOn(Dispatchers.Default)
-        .catch { e ->
-            Log.w(TAG, "Error observing daily screen data", e)
-            emit(UiState.Error(e.localizedMessage ?: "تعذّر تحميل بيانات اليوم"))
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<UiState<DailyScreenData>> = reload.flatMapLatest {
+        combine(
+            combine(
+                repository.observeTasks(),
+                repository.observeFixedTasks(),
+                repository.observeFixedTaskCompletions(),
+                ::TaskStreams
+            ),
+            combine(
+                repository.observeContacts(),
+                repository.observePinnedContactCompletions(),
+                repository.observeQuotes(),
+                ::PeopleStreams
+            ),
+            repository.observeUserSettings(),
+            _selectedDayId,
+            todayId
+        ) { taskStreams, people, settings, dayId, today ->
+            val effectiveSettings = settings ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
+            latestSettings.value = effectiveSettings
+            UiState.Success(buildDailyScreenData(taskStreams, people, dayId, today, effectiveSettings))
+                as UiState<DailyScreenData>
         }
+            .flowOn(Dispatchers.Default)
+            .catch { e ->
+                Log.w(TAG, "Error observing daily screen data", e)
+                emit(UiState.Error(e.localizedMessage ?: "تعذّر تحميل بيانات اليوم"))
+            }
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),

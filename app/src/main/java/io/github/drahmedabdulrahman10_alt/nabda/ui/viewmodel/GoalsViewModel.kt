@@ -11,6 +11,8 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Date
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -42,36 +44,46 @@ class GoalsViewModel(
     private val _message = MutableStateFlow<String?>(null)
     val message: StateFlow<String?> = _message.asStateFlow()
 
-    val uiState: StateFlow<UiState<GoalsScreenData>> = combine(
-        repository.observeGoals(),
-        repository.observeTasks()
-    ) { goals, tasks ->
-            val stepDates = tasks
-                .filter { !it.isCompleted && it.goalId != null && it.milestoneId != null }
-                .mapNotNull { t -> ArabicCalendarUtils.dateFromDayId(t.dayId)?.let { "${t.goalId}/${t.milestoneId}" to it } }
-                .toMap()
-            val total = goals.size
-            val completed = goals.count { it.effectiveIsCompleted() }
-            val avg = if (total > 0) {
-                goals.sumOf { it.effectiveProgress() } / total
-            } else {
-                0
+    // Bumped by «إعادة المحاولة» to read everything again after a failed load.
+    private val reload = MutableStateFlow(0)
+
+    fun retryLoad() {
+        reload.value++
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val uiState: StateFlow<UiState<GoalsScreenData>> = reload.flatMapLatest {
+        combine(
+            repository.observeGoals(),
+            repository.observeTasks()
+        ) { goals, tasks ->
+                val stepDates = tasks
+                    .filter { !it.isCompleted && it.goalId != null && it.milestoneId != null }
+                    .mapNotNull { t -> ArabicCalendarUtils.dateFromDayId(t.dayId)?.let { "${t.goalId}/${t.milestoneId}" to it } }
+                    .toMap()
+                val total = goals.size
+                val completed = goals.count { it.effectiveIsCompleted() }
+                val avg = if (total > 0) {
+                    goals.sumOf { it.effectiveProgress() } / total
+                } else {
+                    0
+                }
+                UiState.Success(
+                    GoalsScreenData(
+                        goals = goals,
+                        stepDates = stepDates,
+                        thisWeekId = currentWeekId(),
+                        totalCount = total,
+                        completedCount = completed,
+                        averageProgress = avg
+                    )
+                ) as UiState<GoalsScreenData>
             }
-            UiState.Success(
-                GoalsScreenData(
-                    goals = goals,
-                    stepDates = stepDates,
-                    thisWeekId = currentWeekId(),
-                    totalCount = total,
-                    completedCount = completed,
-                    averageProgress = avg
-                )
-            ) as UiState<GoalsScreenData>
-        }
-        .catch { e ->
-            Log.w(TAG, "Failed observing goals", e)
-            emit(UiState.Error(e.localizedMessage ?: "تعذّر تحميل الأهداف الكبرى"))
-        }
+            .catch { e ->
+                Log.w(TAG, "Failed observing goals", e)
+                emit(UiState.Error(e.localizedMessage ?: "تعذّر تحميل الأهداف الكبرى"))
+            }
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5000L),

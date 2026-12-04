@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import androidx.compose.material3.minimumInteractiveComponentSize
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ErrorRetry
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ShowMessages
 import io.github.drahmedabdulrahman10_alt.nabda.util.goalsLabel
 import androidx.compose.animation.AnimatedVisibility
@@ -149,7 +150,7 @@ fun GoalsScreen(
                         .padding(24.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(uiState.message, color = MaterialTheme.colorScheme.error)
+                    ErrorRetry(uiState.message, onRetry = viewModel::retryLoad)
                 }
             }
             is UiState.Success -> {
