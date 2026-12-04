@@ -60,14 +60,23 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ReminderChoiceDialog
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
+import io.github.drahmedabdulrahman10_alt.nabda.util.fallbackMinuteAfterPrayer
+import io.github.drahmedabdulrahman10_alt.nabda.util.hasPrayerLocation
+import io.github.drahmedabdulrahman10_alt.nabda.util.reminderPrayerLabel
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Calendar
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun TaskEditSheet(
     task: DailyTask,
+    settings: UserSettings = UserSettings(),
     // Every action gets the task as edited so far, so nothing typed is lost (it saves itself).
     onDismiss: (DailyTask) -> Unit,
     onPostpone: (DailyTask) -> Unit,
@@ -78,33 +87,59 @@ internal fun TaskEditSheet(
     var title by remember(task.id) { mutableStateOf(task.title) }
     var priority by remember(task.id) { mutableStateOf(task.priorityEnum) }
     var reminder by remember(task.id) { mutableStateOf(task.reminderMinuteOfDay) }
+    var reminderPrayer by remember(task.id) { mutableStateOf(task.reminderPrayer) }
+    var showReminderChooser by remember(task.id) { mutableStateOf(false) }
     val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val notifier = LocalNotifier.current
     fun edited() = task.copy(
         title = title.trim().ifBlank { task.title },
         priority = priority.name,
-        reminderMinuteOfDay = reminder
+        reminderMinuteOfDay = reminder,
+        reminderPrayer = reminderPrayer
     )
     val done = { keyboard?.hide(); onDismiss(edited()) }
     // Notifications are asked for when they are first needed: the first reminder.
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (!granted) notifier.show("الإشعارات مقفولة، فلن يرن التذكير. فعّلها من إعدادات الهاتف.")
     }
-    val pickTime = {
+    val requestNotificationPermissionIfNeeded = {
+        if (!NabdaNotificationEngine.hasNotificationPermission(context) && Build.VERSION.SDK_INT >= 33) {
+            askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    val pickClockTime = {
         val start = reminder ?: (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) + 1).coerceAtMost(23) * 60
         TimePickerDialog(
             context,
             { _, hour, minute ->
                 reminder = hour * 60 + minute
-                if (!NabdaNotificationEngine.hasNotificationPermission(context) && Build.VERSION.SDK_INT >= 33) {
-                    askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
+                reminderPrayer = null
+                requestNotificationPermissionIfNeeded()
             },
             start / 60,
             start % 60,
             DateFormat.is24HourFormat(context)
         ).show()
+    }
+    if (showReminderChooser) {
+        ReminderChoiceDialog(
+            onPickClock = {
+                showReminderChooser = false
+                pickClockTime()
+            },
+            onPickPrayer = { prayer ->
+                showReminderChooser = false
+                val taskDate = ArabicCalendarUtils.dateFromDayId(task.dayId)
+                    ?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate()
+                    ?: LocalDate.now()
+                reminderPrayer = prayer.name
+                reminder = fallbackMinuteAfterPrayer(prayer, settings, taskDate)
+                requestNotificationPermissionIfNeeded()
+            },
+            onDismiss = { showReminderChooser = false },
+            hasLocation = settings.hasPrayerLocation()
+        )
     }
     ModalBottomSheet(
         onDismissRequest = done,
@@ -127,11 +162,15 @@ internal fun TaskEditSheet(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(12.dp))
-            // Optional reminder at a time on the task's own day.
+            // Optional reminder at a time or after a prayer on the task's own day.
+            val hasReminder = reminder != null || reminderPrayerLabel(reminderPrayer) != null
+            val reminderChipLabel = reminderPrayerLabel(reminderPrayer)?.let { "تذكير $it" }
+                ?: reminder?.let { "تذكير ${formatClock(it)}" }
+                ?: "إضافة تذكير"
             FilterChip(
-                selected = reminder != null,
-                onClick = pickTime,
-                label = { Text(reminder?.let { "تذكير ${formatClock(it)}" } ?: "إضافة تذكير") },
+                selected = hasReminder,
+                onClick = { showReminderChooser = true },
+                label = { Text(reminderChipLabel) },
                 leadingIcon = {
                     Icon(
                         Icons.Default.NotificationsNone,
@@ -139,14 +178,17 @@ internal fun TaskEditSheet(
                         modifier = Modifier.size(FilterChipDefaults.IconSize)
                     )
                 },
-                trailingIcon = if (reminder != null) {
+                trailingIcon = if (hasReminder) {
                     {
                         Icon(
                             Icons.Default.Close,
                             contentDescription = "إلغاء التذكير",
                             modifier = Modifier
                                 .minimumInteractiveComponentSize()
-                                .clickable { reminder = null }
+                                .clickable {
+                                    reminder = null
+                                    reminderPrayer = null
+                                }
                                 .size(FilterChipDefaults.IconSize)
                         )
                     }
@@ -258,17 +300,26 @@ internal fun rememberTaskActions(viewModel: DailyTasksViewModel): TaskActions {
 @Composable
 internal fun TaskSheetHost(task: DailyTask, viewModel: DailyTasksViewModel, onDismiss: () -> Unit) {
     val actions = rememberTaskActions(viewModel)
+    val settings by viewModel.userSettings.collectAsStateWithLifecycle()
     // Saves what was changed in the sheet; the task as saved is what "تراجع" brings back.
     fun keep(edited: DailyTask): DailyTask {
         if (edited.title != task.title || edited.priority != task.priority ||
-            edited.reminderMinuteOfDay != task.reminderMinuteOfDay
+            edited.reminderMinuteOfDay != task.reminderMinuteOfDay ||
+            edited.reminderPrayer != task.reminderPrayer
         ) {
-            viewModel.updateTask(task.id, edited.title, edited.priorityEnum, edited.reminderMinuteOfDay)
+            viewModel.updateTask(
+                task.id,
+                edited.title,
+                edited.priorityEnum,
+                edited.reminderMinuteOfDay,
+                edited.reminderPrayer
+            )
         }
         return edited
     }
     TaskEditSheet(
         task = task,
+        settings = settings,
         onDismiss = { edited ->
             keep(edited)
             onDismiss()

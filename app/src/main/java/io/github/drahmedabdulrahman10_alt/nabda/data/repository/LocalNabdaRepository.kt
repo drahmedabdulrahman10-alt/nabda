@@ -24,6 +24,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Timestamp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.Prayer
 import java.util.Date
 import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
@@ -85,7 +86,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 goalId = c.getStringOrNull(10),
                 milestoneId = c.getStringOrNull(11),
                 pomodoroPlanned = c.getInt(12),
-                pomodoroDone = c.getInt(13)
+                pomodoroDone = c.getInt(13),
+                reminderPrayer = c.getStringOrNull(14)
             )
         }
         fixedTasks.value = db.queryAll("fixed_tasks", FIXED_TASK_COLUMNS) { c ->
@@ -100,7 +102,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
                 startDate = Timestamp(c.getLong(8)),
                 userId = LOCAL_USER_ID,
                 createdAt = Timestamp(c.getLong(9)),
-                weekDays = c.getInt(10)
+                weekDays = c.getInt(10),
+                reminderPrayer = c.getStringOrNull(11)
             )
         }
         fixedCompletions.value = db.queryAll("fixed_task_completions", "fixed_task_id, day_id, completed_at") { c ->
@@ -374,18 +377,28 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         taskId: String,
         title: String,
         priority: TaskPriority,
-        reminderMinuteOfDay: Int?
+        reminderMinuteOfDay: Int?,
+        reminderPrayer: String?
     ): Result<Unit> {
         val cleanTitle = title.trim().take(300)
         val reminder = reminderMinuteOfDay?.coerceIn(0, 1439)
+        val prayer = Prayer.fromString(reminderPrayer)?.name
         return updateTask(
             taskId,
             ContentValues().apply {
                 put("title", cleanTitle)
                 put("priority", priority.name)
                 put("remind_minute", reminder)
+                put("remind_prayer", prayer)
             }
-        ) { it.copy(title = cleanTitle, priority = priority.name, reminderMinuteOfDay = reminder) }
+        ) {
+            it.copy(
+                title = cleanTitle,
+                priority = priority.name,
+                reminderMinuteOfDay = reminder,
+                reminderPrayer = prayer
+            )
+        }
     }
 
     override suspend fun moveTaskToDay(taskId: String, targetDayId: String, movedFromDayId: String?): Result<Unit> =
@@ -464,7 +477,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
         reminderEnabled: Boolean,
         reminderHour: Int,
         reminderMinute: Int,
-        weekDays: Int
+        weekDays: Int,
+        reminderPrayer: String?
     ): Result<String> {
         val now = Timestamp.now()
         val fixedTask = FixedTask(
@@ -478,7 +492,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             startDate = now,
             userId = LOCAL_USER_ID,
             createdAt = now,
-            weekDays = weekDays
+            weekDays = weekDays,
+            reminderPrayer = Prayer.fromString(reminderPrayer)?.name
         )
         return write { db -> db.insertOrThrow("fixed_tasks", null, fixedTask.toValues()) }.map {
             fixedTasks.update { it.orEmpty() + fixedTask }
@@ -1002,9 +1017,9 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
 
         // Columns are named, in the order the readers above use, so a new column can go anywhere.
         const val TASK_COLUMNS = "id, day_id, title, priority, done, moved_from, created_at, updated_at, " +
-            "remind_minute, ord, goal_id, milestone_id, pomo_planned, pomo_done"
+            "remind_minute, ord, goal_id, milestone_id, pomo_planned, pomo_done, remind_prayer"
         const val FIXED_TASK_COLUMNS = "id, title, ord, missed_threshold, active, reminder_enabled, " +
-            "reminder_hour, reminder_minute, start_date, created_at, week_days"
+            "reminder_hour, reminder_minute, start_date, created_at, week_days, remind_prayer"
         const val GOAL_COLUMNS = "id, title, description, timeframe, period_label, completed, progress, " +
             "milestones, created_at, focus_week"
     }

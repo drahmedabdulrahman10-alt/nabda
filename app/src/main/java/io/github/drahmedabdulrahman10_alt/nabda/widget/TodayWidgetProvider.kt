@@ -6,6 +6,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationE
 import java.util.Calendar
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
+import io.github.drahmedabdulrahman10_alt.nabda.util.reminderPrayerLabel
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -283,7 +284,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
                 TaskPriority.LOW -> "لاحقًا"
                 TaskPriority.MEDIUM -> null
             }
-            val time = task.reminderMinuteOfDay?.let { formatClock(it) }
+            val time = reminderPrayerLabel(task.reminderPrayer)
+                ?: task.reminderMinuteOfDay?.let { formatClock(it) }
             val tag = listOfNotNull(label, time).joinToString(" · ")
             if (tag.isEmpty()) {
                 views.setViewVisibility(row.tag, View.GONE)

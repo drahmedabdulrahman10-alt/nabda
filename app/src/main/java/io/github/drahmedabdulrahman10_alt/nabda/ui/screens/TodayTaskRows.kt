@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
+import io.github.drahmedabdulrahman10_alt.nabda.util.reminderPrayerLabel
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -183,8 +184,9 @@ internal fun TaskRow(
                         )
                     }
                 }
-                val reminder = task.reminderMinuteOfDay
-                if (!task.isCompleted && reminder != null) {
+                val reminderText = reminderPrayerLabel(task.reminderPrayer)
+                    ?: task.reminderMinuteOfDay?.let(::formatClock)
+                if (!task.isCompleted && reminderText != null) {
                     Spacer(Modifier.width(8.dp))
                     Icon(
                         Icons.Default.NotificationsNone,
@@ -193,7 +195,7 @@ internal fun TaskRow(
                         modifier = Modifier.size(14.dp)
                     )
                     Text(
-                        text = formatClock(reminder),
+                        text = reminderText,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )

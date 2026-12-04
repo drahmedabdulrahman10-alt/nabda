@@ -43,7 +43,8 @@ interface NabdaRepository {
         taskId: String,
         title: String,
         priority: TaskPriority,
-        reminderMinuteOfDay: Int? = null
+        reminderMinuteOfDay: Int? = null,
+        reminderPrayer: String? = null
     ): Result<Unit>
     suspend fun moveTaskToDay(taskId: String, targetDayId: String, movedFromDayId: String?): Result<Unit>
     suspend fun moveTasksToDay(taskIds: List<String>, targetDayId: String): Result<Unit>
@@ -57,7 +58,8 @@ interface NabdaRepository {
         reminderEnabled: Boolean,
         reminderHour: Int,
         reminderMinute: Int,
-        weekDays: Int = FixedTask.EVERY_DAY
+        weekDays: Int = FixedTask.EVERY_DAY,
+        reminderPrayer: String? = null
     ): Result<String>
     suspend fun updateFixedTask(fixedTask: FixedTask): Result<Unit>
     suspend fun deleteFixedTask(fixedTaskId: String): Result<Unit>

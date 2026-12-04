@@ -34,7 +34,9 @@ data class DailyTask(
     val milestoneId: String? = null,
     /** Focus sessions the user planned for this task, and how many are done. */
     val pomodoroPlanned: Int = 0,
-    val pomodoroDone: Int = 0
+    val pomodoroDone: Int = 0,
+    /** Prayer the reminder follows; the minute field keeps the last computed time as a fallback when no location is set. */
+    val reminderPrayer: String? = null
 ) {
     val priorityEnum: TaskPriority
         get() = TaskPriority.fromString(priority)
@@ -55,7 +57,9 @@ data class FixedTask(
     val userId: String = "",
     val createdAt: Timestamp? = null,
     /** Days of the week the task repeats on: bit 0 = Saturday … bit 6 = Friday. */
-    val weekDays: Int = EVERY_DAY
+    val weekDays: Int = EVERY_DAY,
+    /** Prayer the reminder follows; the minute fields keep the last computed time as a fallback when no location is set. */
+    val reminderPrayer: String? = null
 ) {
     val isEveryDay: Boolean get() = weekDays and EVERY_DAY == EVERY_DAY
 

@@ -81,6 +81,7 @@ fun TodayScreen(
     val statusMessage by viewModel.statusBannerMessage.collectAsStateWithLifecycle()
     val isAiParsing by viewModel.isAiParsing.collectAsStateWithLifecycle()
     val aiDialogError by viewModel.aiDialogError.collectAsStateWithLifecycle()
+    val userSettings by viewModel.userSettings.collectAsStateWithLifecycle()
 
     var editingTask by remember { mutableStateOf<DailyTask?>(null) }
     var showAiDialog by rememberSaveable { mutableStateOf(false) }
@@ -227,7 +228,7 @@ fun TodayScreen(
                                 TaskPriority.MEDIUM -> TaskPriority.LOW
                                 TaskPriority.LOW -> TaskPriority.HIGH
                             }
-                            viewModel.updateTask(task.id, task.title, next, task.reminderMinuteOfDay)
+                            viewModel.updateTask(task.id, task.title, next, task.reminderMinuteOfDay, task.reminderPrayer)
                         },
                         swipeEnabled = draggedTaskId == null,
                         modifier = if (isDragged) {
@@ -331,7 +332,9 @@ fun TodayScreen(
             onOpenAi = {
                 viewModel.clearAiDialogError()
                 showAiDialog = true
-            }
+            },
+            settings = userSettings,
+            selectedDayId = data.selectedDayId
         )
     }
 

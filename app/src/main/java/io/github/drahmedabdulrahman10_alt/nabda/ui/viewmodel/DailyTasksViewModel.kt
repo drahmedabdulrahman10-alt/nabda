@@ -19,6 +19,10 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.Prayer
+import io.github.drahmedabdulrahman10_alt.nabda.util.fallbackMinuteAfterPrayer
+import java.time.LocalDate
+import java.time.ZoneId
 import java.util.Calendar
 import java.util.Date
 import java.util.TimeZone
@@ -33,6 +37,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -104,6 +109,15 @@ class DailyTasksViewModel(
     val aiDialogError: StateFlow<String?> = _aiDialogError.asStateFlow()
 
     private val latestSettings = MutableStateFlow(UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID))
+
+    /** Live user settings, available even on screens that do not collect [uiState]. */
+    val userSettings: StateFlow<UserSettings> = repository.observeUserSettings()
+        .map { it ?: UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID) }
+        .stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5000L),
+            initialValue = UserSettings(id = LOCAL_USER_ID, userId = LOCAL_USER_ID)
+        )
 
     private data class TaskStreams(
         val tasks: List<DailyTask>,
@@ -238,17 +252,29 @@ class DailyTasksViewModel(
 
     // --- Tasks ---
 
-    fun addTask(title: String, priority: TaskPriority, reminderMinuteOfDay: Int? = null) {
+    fun addTask(
+        title: String,
+        priority: TaskPriority,
+        reminderMinuteOfDay: Int? = null,
+        reminderPrayer: String? = null
+    ) {
         if (title.isBlank()) return
         val dayId = _selectedDayId.value
+        val prayer = Prayer.fromString(reminderPrayer)
+        val effectiveMinute = reminderMinuteOfDay ?: prayer?.let {
+            val taskDate = ArabicCalendarUtils.dateFromDayId(dayId)
+                ?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate()
+                ?: LocalDate.now()
+            fallbackMinuteAfterPrayer(it, userSettings.value, taskDate)
+        }
         viewModelScope.launch {
             val id = repository.createTask(dayId, title.trim(), priority).getOrElse {
                 _statusBannerMessage.value = "تعذّر إضافة المهمة"
                 return@launch
             }
             // A reminder picked in the quick-add bar goes on right away.
-            if (reminderMinuteOfDay != null) {
-                repository.updateTaskDetails(id, title.trim(), priority, reminderMinuteOfDay)
+            if (effectiveMinute != null || prayer != null) {
+                repository.updateTaskDetails(id, title.trim(), priority, effectiveMinute, prayer?.name)
             }
         }
     }
@@ -257,9 +283,17 @@ class DailyTasksViewModel(
         viewModelScope.launch { repository.toggleTaskCompleted(task.id, !task.isCompleted) }
     }
 
-    fun updateTask(taskId: String, title: String, priority: TaskPriority, reminderMinuteOfDay: Int?) {
+    fun updateTask(
+        taskId: String,
+        title: String,
+        priority: TaskPriority,
+        reminderMinuteOfDay: Int?,
+        reminderPrayer: String? = null
+    ) {
         if (title.isBlank()) return
-        viewModelScope.launch { repository.updateTaskDetails(taskId, title, priority, reminderMinuteOfDay) }
+        viewModelScope.launch {
+            repository.updateTaskDetails(taskId, title, priority, reminderMinuteOfDay, reminderPrayer)
+        }
     }
 
     fun reorderTasks(orderedIds: List<String>) {
@@ -309,7 +343,8 @@ class DailyTasksViewModel(
         reminderHour: Int,
         reminderMinute: Int,
         nextOrder: Int,
-        weekDays: Int = FixedTask.EVERY_DAY
+        weekDays: Int = FixedTask.EVERY_DAY,
+        reminderPrayer: String? = null
     ) {
         if (title.isBlank()) return
         viewModelScope.launch {
@@ -319,7 +354,8 @@ class DailyTasksViewModel(
                 reminderEnabled = reminderEnabled,
                 reminderHour = reminderHour,
                 reminderMinute = reminderMinute,
-                weekDays = weekDays
+                weekDays = weekDays,
+                reminderPrayer = reminderPrayer
             )
         }
     }

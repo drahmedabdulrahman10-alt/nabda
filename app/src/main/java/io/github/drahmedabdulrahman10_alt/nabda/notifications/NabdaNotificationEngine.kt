@@ -5,6 +5,8 @@ import io.github.drahmedabdulrahman10_alt.nabda.util.calculateDayPairPrayerTimes
 import io.github.drahmedabdulrahman10_alt.nabda.util.daysLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.minutesLabel
 import io.github.drahmedabdulrahman10_alt.nabda.util.nextSalawatTriggerMillis
+import io.github.drahmedabdulrahman10_alt.nabda.util.resolveFixedTaskNextReminder
+import io.github.drahmedabdulrahman10_alt.nabda.util.resolveTaskReminderMinute
 import io.github.drahmedabdulrahman10_alt.nabda.util.wallClockEpochMillis
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.dialIntent
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.whatsAppIntent
@@ -243,7 +245,10 @@ object NabdaNotificationEngine {
             ACTION_TASK_REMINDER -> {
                 val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
                 val task = repository.observeTasks().first()
-                    .firstOrNull { it.id == taskId && !it.isCompleted && it.reminderMinuteOfDay != null }
+                    .firstOrNull {
+                        it.id == taskId && !it.isCompleted &&
+                            (it.reminderMinuteOfDay != null || Prayer.fromString(it.reminderPrayer) != null)
+                    }
                     ?: return
                 val id = taskRequestCode(context, task.id)
                 val snoozePickerIntent = Intent(context, SnoozeActivity::class.java).apply {
@@ -372,19 +377,26 @@ object NabdaNotificationEngine {
 
     private val rescheduleLock = Mutex()
 
+    private data class TaskReminderKey(
+        val id: String,
+        val dayId: String,
+        val reminderMinuteOfDay: Int?,
+        val reminderPrayer: String?
+    )
+
     /** What the alarms are worked out from (plain tasks count only while they have an open reminder). */
     private data class RescheduleInputs(
         val settings: UserSettings,
         val fixedTasks: List<FixedTask>,
-        val reminders: Set<Triple<String, String, Int?>>
+        val reminders: Set<TaskReminderKey>
     )
 
     private fun inputsOf(settings: UserSettings, fixedTasks: List<FixedTask>, tasks: List<DailyTask>) =
         RescheduleInputs(
             settings,
             fixedTasks,
-            tasks.filter { !it.isCompleted && it.reminderMinuteOfDay != null }
-                .mapTo(HashSet()) { Triple(it.id, it.dayId, it.reminderMinuteOfDay) }
+            tasks.filter { !it.isCompleted && (it.reminderMinuteOfDay != null || Prayer.fromString(it.reminderPrayer) != null) }
+                .mapTo(HashSet()) { TaskReminderKey(it.id, it.dayId, it.reminderMinuteOfDay, it.reminderPrayer) }
         )
 
     @Volatile private var lastInputs: RescheduleInputs? = null
@@ -453,6 +465,10 @@ object NabdaNotificationEngine {
 
         // Per-task reminders: remember which alarms exist so removed tasks get theirs cancelled.
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val todayKey = ArabicCalendarUtils.formatDateKey(Date(now))
+        val prayerPair = calculateDayPairPrayerTimes(settings, now)
+        val zoneId = prayerPair?.zoneId ?: ZoneId.systemDefault()
         val previousCodes = prefs.getStringSet(KEY_FIXED_CODES, emptySet()).orEmpty()
         val activeFixedTasks = fixedTasks.filter { it.isActive && it.reminderEnabled }
         val fixedCodeMap = reconcileCodeMap(prefs, KEY_FIXED_CODE_MAP, activeFixedTasks.mapTo(HashSet()) { it.id })
@@ -460,18 +476,29 @@ object NabdaNotificationEngine {
         for (task in activeFixedTasks) {
             val code = REQUEST_FIXED_BASE + fixedCodeMap.getValue(task.id)
             currentCodes += code.toString()
+            val slot = "fixed_$code"
+            val firedToday = prefs.getString("fired_$slot", null) == todayKey
+            val (minuteOfDay, forceTomorrow) = resolveFixedTaskNextReminder(
+                reminderPrayer = task.reminderPrayer,
+                fallbackHour = task.reminderHour,
+                fallbackMinute = task.reminderMinute,
+                pair = prayerPair,
+                nowMillis = now,
+                firedToday = firedToday
+            )
             scheduleSlot(
                 context = context,
-                slot = "fixed_$code",
+                slot = slot,
                 enabled = true,
                 requestCode = code,
                 action = ACTION_FIXED_TASK_REMINDER,
                 random = false,
-                hour = task.reminderHour,
-                minute = task.reminderMinute,
+                hour = minuteOfDay / 60,
+                minute = minuteOfDay % 60,
                 randomStart = 0,
                 randomEnd = 0,
-                taskId = task.id
+                taskId = task.id,
+                forceTomorrow = forceTomorrow
             )
         }
         for (stale in previousCodes - currentCodes) {
@@ -484,18 +511,23 @@ object NabdaNotificationEngine {
         // still ahead. Alarms of tasks that were finished, deleted or cleared get cancelled.
         val previousTaskCodes = prefs.getStringSet(KEY_TASK_CODES, emptySet()).orEmpty()
         val currentTaskCodes = HashSet<String>()
-        val now = System.currentTimeMillis()
         val allTasks = repository.observeTasks().first()
         // Keep indices allocated while a task is unfinished with a reminder so an already-posted
         // notification and its snooze button keep the same index after the trigger time passes.
         val activeTaskIds = allTasks
-            .filter { !it.isCompleted && it.reminderMinuteOfDay != null }
+            .filter { !it.isCompleted && (it.reminderMinuteOfDay != null || Prayer.fromString(it.reminderPrayer) != null) }
             .mapTo(HashSet()) { it.id }
         val taskCodeMap = reconcileCodeMap(prefs, KEY_TASK_CODE_MAP, activeTaskIds)
         for (task in allTasks) {
-            val minute = task.reminderMinuteOfDay ?: continue
             if (task.isCompleted) continue
             val day = ArabicCalendarUtils.dateFromDayId(task.dayId) ?: continue
+            val taskDate = day.toInstant().atZone(zoneId).toLocalDate()
+            val minute = resolveTaskReminderMinute(
+                reminderPrayer = task.reminderPrayer,
+                fallbackMinuteOfDay = task.reminderMinuteOfDay,
+                taskDate = taskDate,
+                settings = settings
+            ) ?: continue
             val triggerAt = Calendar.getInstance().apply {
                 time = day
                 set(Calendar.HOUR_OF_DAY, minute / 60)
@@ -817,7 +849,8 @@ object NabdaNotificationEngine {
         minute: Int,
         randomStart: Int,
         randomEnd: Int,
-        taskId: String? = null
+        taskId: String? = null,
+        forceTomorrow: Boolean = false
     ) {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -839,7 +872,7 @@ object NabdaNotificationEngine {
 
         // Reuse the time already chosen for this slot while its settings are unchanged, so a
         // random-window reminder is not rolled again (and possibly fired twice) on every start.
-        val signature = "$random:$hour:$minute:$randomStart:$randomEnd"
+        val signature = "$random:$hour:$minute:$randomStart:$randomEnd:$forceTomorrow"
         val now = System.currentTimeMillis()
         val stored = prefs.getLong("next_$slot", 0L)
         val triggerAt = if (stored > now && prefs.getString("sig_$slot", null) == signature) {
@@ -859,7 +892,7 @@ object NabdaNotificationEngine {
             }
             cal.set(Calendar.SECOND, 0)
             cal.set(Calendar.MILLISECOND, 0)
-            if (firedToday || cal.timeInMillis <= now) cal.add(Calendar.DAY_OF_YEAR, 1)
+            if (firedToday || forceTomorrow || cal.timeInMillis <= now) cal.add(Calendar.DAY_OF_YEAR, 1)
             prefs.edit().putLong("next_$slot", cal.timeInMillis).putString("sig_$slot", signature).apply()
             cal.timeInMillis
         }

@@ -1,6 +1,12 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import android.app.TimePickerDialog
+import android.text.format.DateFormat
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.fallbackMinuteAfterPrayer
+import io.github.drahmedabdulrahman10_alt.nabda.util.hasPrayerLocation
+import io.github.drahmedabdulrahman10_alt.nabda.util.reminderPrayerLabel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +32,7 @@ import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -35,6 +42,7 @@ import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -49,12 +57,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
-import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ReminderChoiceDialog
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyScreenData
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.DailyTasksViewModel
@@ -69,7 +78,9 @@ fun FixedTasksScreen(
     viewModel: DailyTasksViewModel,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val notifier = LocalNotifier.current
+    val settings by viewModel.userSettings.collectAsStateWithLifecycle()
     var showAddDialog by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<FixedTask?>(null) }
 
@@ -139,8 +150,13 @@ fun FixedTasksScreen(
                                         tint = MaterialTheme.colorScheme.primary
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
+                                    val prayerLabel = reminderPrayerLabel(habit.reminderPrayer)
                                     Text(
-                                        text = "تذكير يومي الساعة ${formatClock(habit.reminderHour, habit.reminderMinute)}",
+                                        text = if (prayerLabel != null) {
+                                            "تذكير يومي $prayerLabel"
+                                        } else {
+                                            "تذكير يومي الساعة ${formatClock(habit.reminderHour, habit.reminderMinute)}"
+                                        },
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.primary
                                     )
@@ -178,7 +194,37 @@ fun FixedTasksScreen(
         var reminderEnabled by remember(target) { mutableStateOf(target?.reminderEnabled ?: true) }
         var hour by remember(target) { mutableIntStateOf((target?.reminderHour ?: 7).coerceIn(0, 23)) }
         var minute by remember(target) { mutableIntStateOf((target?.reminderMinute ?: 0).coerceIn(0, 59)) }
+        var reminderPrayer by remember(target) { mutableStateOf(target?.reminderPrayer) }
+        var showReminderChooser by remember(target) { mutableStateOf(false) }
         var weekDays by remember(target) { mutableStateOf(target?.weekDays ?: FixedTask.EVERY_DAY) }
+
+        if (showReminderChooser) {
+            ReminderChoiceDialog(
+                onPickClock = {
+                    showReminderChooser = false
+                    TimePickerDialog(
+                        context,
+                        { _, h, m ->
+                            hour = h
+                            minute = m
+                            reminderPrayer = null
+                        },
+                        hour.coerceIn(0, 23),
+                        minute.coerceIn(0, 59),
+                        DateFormat.is24HourFormat(context)
+                    ).show()
+                },
+                onPickPrayer = { prayer ->
+                    showReminderChooser = false
+                    val fallback = fallbackMinuteAfterPrayer(prayer, settings)
+                    hour = fallback / 60
+                    minute = fallback % 60
+                    reminderPrayer = prayer.name
+                },
+                onDismiss = { showReminderChooser = false },
+                hasLocation = settings.hasPrayerLocation()
+            )
+        }
 
         AlertDialog(
             onDismissRequest = {
@@ -248,14 +294,19 @@ fun FixedTasksScreen(
                         )
                     }
                     if (reminderEnabled) {
-                        TimeButton(
-                            "وقت التذكير",
-                            hour,
-                            minute,
-                            Modifier.fillMaxWidth()
-                        ) { h, m ->
-                            hour = h
-                            minute = m
+                        OutlinedButton(
+                            onClick = { showReminderChooser = true },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Default.Schedule, contentDescription = null)
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column {
+                                Text("وقت التذكير", style = MaterialTheme.typography.labelSmall)
+                                Text(
+                                    reminderPrayerLabel(reminderPrayer) ?: formatClock(hour, minute),
+                                    style = MaterialTheme.typography.titleMedium
+                                )
+                            }
                         }
                     }
                 }
@@ -270,7 +321,8 @@ fun FixedTasksScreen(
                                 reminderHour = hour,
                                 reminderMinute = minute,
                                 nextOrder = (habits.maxOfOrNull { it.order } ?: 0) + 1, // size+1 would repeat an order after a delete
-                                weekDays = weekDays
+                                weekDays = weekDays,
+                                reminderPrayer = reminderPrayer
                             )
                         } else {
                             viewModel.updateFixedTask(
@@ -279,7 +331,8 @@ fun FixedTasksScreen(
                                     reminderEnabled = reminderEnabled,
                                     reminderHour = hour,
                                     reminderMinute = minute,
-                                    weekDays = weekDays
+                                    weekDays = weekDays,
+                                    reminderPrayer = reminderPrayer
                                 )
                             )
                         }

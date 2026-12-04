@@ -66,8 +66,8 @@ class NabdaApplication : Application() {
                 repository.observeFixedTasks(),
                 repository.observeTasks()
                     .map { list ->
-                        list.filter { !it.isCompleted && it.reminderMinuteOfDay != null }
-                            .map { Triple(it.id, it.dayId, it.reminderMinuteOfDay) }
+                        list.filter { !it.isCompleted && (it.reminderMinuteOfDay != null || it.reminderPrayer != null) }
+                            .map { listOf(it.id, it.dayId, it.reminderMinuteOfDay, it.reminderPrayer) }
                             .toSet()
                     }
                     .distinctUntilChanged()

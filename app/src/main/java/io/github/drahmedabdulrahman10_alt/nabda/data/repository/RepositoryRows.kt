@@ -28,6 +28,7 @@ internal fun DailyTask.toValues() = ContentValues().apply {
     put("milestone_id", milestoneId)
     put("pomo_planned", pomodoroPlanned.coerceIn(0, 20))
     put("pomo_done", pomodoroDone.coerceIn(0, 99))
+    put("remind_prayer", reminderPrayer)
 }
 
 internal fun FixedTask.toValues() = ContentValues().apply {
@@ -42,6 +43,7 @@ internal fun FixedTask.toValues() = ContentValues().apply {
     put("start_date", startDate?.millis ?: System.currentTimeMillis())
     put("created_at", createdAt?.millis ?: System.currentTimeMillis())
     put("week_days", (weekDays and FixedTask.EVERY_DAY).takeIf { it != 0 } ?: FixedTask.EVERY_DAY)
+    put("remind_prayer", reminderPrayer)
 }
 
 internal fun Contact.toValues() = ContentValues().apply {

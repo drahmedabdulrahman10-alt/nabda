@@ -19,7 +19,7 @@ import org.json.JSONObject
  * The on-device database. Column order in each table is the order the repository reads them in,
  * so new columns must be appended at the end.
  */
-class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", null, 5) {
+class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", null, 6) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.enableWriteAheadLogging()
@@ -30,13 +30,13 @@ class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", nu
             "CREATE TABLE tasks (id TEXT PRIMARY KEY, day_id TEXT NOT NULL, title TEXT NOT NULL, " +
                 "priority TEXT NOT NULL, done INTEGER NOT NULL, moved_from TEXT, " +
                 "created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, $REMIND_COLUMN, $ORDER_COLUMN, " +
-                "goal_id TEXT, milestone_id TEXT, $POMO_PLANNED_COLUMN, $POMO_DONE_COLUMN)"
+                "goal_id TEXT, milestone_id TEXT, $POMO_PLANNED_COLUMN, $POMO_DONE_COLUMN, remind_prayer TEXT)"
         )
         db.execSQL(
             "CREATE TABLE fixed_tasks (id TEXT PRIMARY KEY, title TEXT NOT NULL, ord INTEGER NOT NULL, " +
                 "missed_threshold INTEGER NOT NULL, active INTEGER NOT NULL, reminder_enabled INTEGER NOT NULL, " +
                 "reminder_hour INTEGER NOT NULL, reminder_minute INTEGER NOT NULL, start_date INTEGER NOT NULL, " +
-                "created_at INTEGER NOT NULL, $WEEK_DAYS_COLUMN)"
+                "created_at INTEGER NOT NULL, $WEEK_DAYS_COLUMN, remind_prayer TEXT)"
         )
         db.execSQL(
             "CREATE TABLE fixed_task_completions (fixed_task_id TEXT NOT NULL, day_id TEXT NOT NULL, " +
@@ -80,6 +80,11 @@ class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", nu
             addColumnIfMissing(db, "tasks", "pomo_planned", POMO_PLANNED_DEF)
             addColumnIfMissing(db, "tasks", "pomo_done", POMO_DONE_DEF)
             addColumnIfMissing(db, "goals", "focus_week", "TEXT")
+        }
+        // v6: task and daily-task reminders can follow a prayer time instead of a fixed clock time.
+        if (oldVersion < 6) {
+            addColumnIfMissing(db, "tasks", "remind_prayer", "TEXT")
+            addColumnIfMissing(db, "fixed_tasks", "remind_prayer", "TEXT")
         }
     }
 
