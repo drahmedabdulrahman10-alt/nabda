@@ -8,6 +8,7 @@ import android.media.AudioAttributes
 import android.net.Uri
 import android.provider.Settings
 import io.github.drahmedabdulrahman10_alt.nabda.R
+import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
@@ -66,6 +67,7 @@ object NabdaChannels {
     private const val PREFS = "nabda_sound"
     private const val KEY_MODE = "mode"
     private const val KEY_CHANNELS = "channels_made"
+    private const val TEST_ID_BASE = 990_000
     private val VIBRATION = longArrayOf(0, 250, 150, 250)
 
     // Channels from before each kind had its own sound.
@@ -92,12 +94,11 @@ object NabdaChannels {
             val available = BuiltInSounds.availableByKey(context, group)
             val builtInKey = BuiltInSounds.selectBuiltInKey(group, stored, available.keys)
             if (builtInKey != null) return available.getValue(builtInKey).uri
-            if (stored == null || stored == BuiltInSounds.NABDA_TONE_KEY || BuiltInSounds.isBuiltInKey(stored)) {
-                return nabdaSound(context, kind)
-            }
-            return Uri.parse(stored)
         }
-        return stored?.let(Uri::parse) ?: nabdaSound(context, kind)
+        if (stored == null || stored == BuiltInSounds.NABDA_TONE_KEY || BuiltInSounds.isBuiltInKey(stored)) {
+            return nabdaSound(context, kind)
+        }
+        return Uri.parse(stored)
     }
 
     private fun soundKey(context: Context, kind: Kind): String {
@@ -243,6 +244,20 @@ object NabdaChannels {
         try {
             manager.notify(id, build(resolve(context, kind)))
         } catch (ignored: SecurityException) {
+        }
+    }
+
+    /** Posts a short test notification on [kind]'s channel so the user hears its real sound and stream. */
+    fun sendTest(context: Context, kind: Kind) {
+        notify(context, TEST_ID_BASE + kind.ordinal, kind) { channelId ->
+            NotificationCompat.Builder(context, channelId)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("تجربة: ${kind.nameAr}")
+                .setContentText("كده هيبان ويرن إشعار «${kind.nameAr}».")
+                .setAutoCancel(true)
+                .setTimeoutAfter(60_000)
+                .setPriority(if (kind.high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .build()
         }
     }
 

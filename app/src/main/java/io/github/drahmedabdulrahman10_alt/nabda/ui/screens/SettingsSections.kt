@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -82,6 +83,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.app.NotificationManagerCompat
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DEFAULT_WHATSAPP_MESSAGE
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
@@ -447,7 +449,7 @@ private fun PrayerRemindersSubSection(
 
             LoudSwitch(
                 checked = draft.loudPrayer,
-                label = "يرن كالمنبّه",
+                label = "تذكير الصلاة والأذكار يرن كالمنبّه",
                 onChange = { onChange(draft.copy(loudPrayer = it)) }
             )
         }
@@ -957,6 +959,7 @@ internal fun RemindersSection(
 internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings) -> Unit) {
     val context = LocalContext.current
     val systemMode = draft.soundMode == "SYSTEM"
+    val scope = rememberCoroutineScope()
     // Saveable: the picker is another activity, and ours may be recreated while it is open.
     var picking by rememberSaveable { mutableStateOf<NabdaChannels.Kind?>(null) }
     var dialogKind by rememberSaveable { mutableStateOf<NabdaChannels.Kind?>(null) }
@@ -995,6 +998,22 @@ internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings
         )
     }
 
+    fun testKind(kind: NabdaChannels.Kind) {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            notifier.show("الإشعارات مقفولة لنَبضة")
+            return
+        }
+        val currentDraft = draft
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                // Sync first so a sound or loud toggle changed moments ago is applied to the channel.
+                NabdaChannels.syncFromSettings(context, currentDraft)
+                NabdaChannels.sendTest(context, kind)
+            }
+            notifier.show("اتبعت إشعار تجربة")
+        }
+    }
+
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
             listOf("NABDA" to "أصوات نَبضة", "SYSTEM" to "صوت الهاتف للكل").forEachIndexed { index, (mode, label) ->
@@ -1005,90 +1024,87 @@ internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings
                 ) { Text(label) }
             }
         }
-        if (systemMode) {
-            Text(
-                "كل الإشعارات بصوت إشعارات الهاتف.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        } else {
-            Text(
-                "اضغط على أي نوع لتختار له نغمة من نغمات الهاتف.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            NabdaChannels.choosable.forEach { kind ->
-                val group = BuiltInSounds.groupFor(kind)
-                val available = remember(context, group) {
-                    if (group != null) BuiltInSounds.available(context, group) else emptyList()
-                }
-                val availableByKey = remember(available) { available.associateBy { it.entry.key } }
-                val picked = draft.customSounds[kind.name]?.takeIf { it.isNotBlank() }
-                val builtInKey = group?.let { BuiltInSounds.selectBuiltInKey(it, picked, availableByKey.keys) }
-                val customUriString = when {
-                    group == null -> picked
-                    builtInKey != null -> null
-                    picked == null || picked == BuiltInSounds.NABDA_TONE_KEY || BuiltInSounds.isBuiltInKey(picked) -> null
-                    else -> picked
-                }
-                // Reading a ringtone title touches the media store, so do it off the main thread.
-                val ringtoneTitle by produceState<String?>(null, customUriString) {
-                    value = customUriString?.let {
-                        withContext(Dispatchers.IO) {
-                            runCatching {
-                                RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context)
-                            }.getOrNull()
-                        }
-                    }
-                }
-                val soundName = when {
-                    builtInKey != null -> availableByKey[builtInKey]?.entry?.labelAr ?: "نغمة نَبضة"
-                    customUriString != null -> ringtoneTitle ?: "نغمة نَبضة"
-                    else -> "نغمة نَبضة"
-                }
+        Text(
+            text = if (systemMode) {
+                "كل الإشعارات بصوت إشعارات الهاتف، حتى الأذان والصلاة على النبي ﷺ."
+            } else {
+                "اضغط على أي نوع لتختار له نغمة نَبضة أو نغمة من الموبايل، و«جرّب» تسمعه زي الإشعار الحقيقي."
+            },
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        NabdaChannels.choosable.forEach { kind ->
+            val group = BuiltInSounds.groupFor(kind)
+            val available = remember(context, group) {
+                if (group != null) BuiltInSounds.available(context, group) else emptyList()
+            }
+            val availableByKey = remember(available) { available.associateBy { it.entry.key } }
+            val picked = draft.customSounds[kind.name]?.takeIf { it.isNotBlank() }
+            val builtInKey = group?.let { BuiltInSounds.selectBuiltInKey(it, picked, availableByKey.keys) }
+            val customUriString = if (systemMode) null else customRingtoneUriString(picked, builtInKey)
+            val ringtoneTitle = rememberRingtoneTitle(customUriString)
+            val soundName = when {
+                systemMode -> "صوت الهاتف"
+                builtInKey != null -> availableByKey[builtInKey]?.entry?.labelAr ?: "نغمة نَبضة"
+                customUriString != null -> ringtoneTitle ?: "نغمة نَبضة"
+                else -> "نغمة نَبضة"
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val leadModifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .let { if (!systemMode) it.clickable { dialogKind = kind } else it }
+                    .padding(vertical = 6.dp)
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            if (group != null) {
-                                dialogKind = kind
-                            } else {
-                                launchRingtonePicker(kind, customUriString?.let(Uri::parse))
-                            }
-                        }
-                        .padding(vertical = 6.dp),
+                    modifier = leadModifier,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.MusicNote, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(kind.nameAr, style = MaterialTheme.typography.bodyMedium)
-                        Text(soundName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
-                    }
-                    if (group == null && picked != null) {
-                        TextButton(onClick = { onChange(draft.copy(customSounds = draft.customSounds - kind.name)) }) {
-                            Text("نغمة نَبضة")
-                        }
+                        Text(
+                            text = soundName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (systemMode) {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.primary
+                            }
+                        )
                     }
                 }
-                if (kind == NabdaChannels.Kind.PRAYER && hasFajrAdhan) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 26.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "أذان الفجر الخاص لصلاة الفجر",
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f)
-                        )
-                        Switch(
-                            checked = draft.fajrAdhanEnabled,
-                            onCheckedChange = { onChange(draft.copy(fajrAdhanEnabled = it)) }
-                        )
-                    }
+                TextButton(
+                    onClick = { testKind(kind) },
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .widthIn(min = 48.dp)
+                ) {
+                    Text("جرّب")
+                }
+            }
+            if (!systemMode && kind == NabdaChannels.Kind.PRAYER && hasFajrAdhan) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 26.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "أذان الفجر الخاص لصلاة الفجر",
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Switch(
+                        checked = draft.fajrAdhanEnabled,
+                        onCheckedChange = { onChange(draft.copy(fajrAdhanEnabled = it)) }
+                    )
                 }
             }
         }
@@ -1100,30 +1116,28 @@ internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings
         )
         LoudSwitch(draft.loudFocus, label = "انتهاء جلسة التركيز والراحة يرن كالمنبّه") { onChange(draft.copy(loudFocus = it)) }
         LoudSwitch(draft.loudTasks, label = "تذكير المهام ومواعيد المهام اليومية يرن كالمنبّه") { onChange(draft.copy(loudTasks = it)) }
-        LoudSwitch(draft.loudPrayer, label = "تذكير الصلاة والأذكار يرن كالمنبّه") { onChange(draft.copy(loudPrayer = it)) }
-        LoudSwitch(draft.loudSalawat, label = "الصلاة على النبي ﷺ يرن كالمنبّه") { onChange(draft.copy(loudSalawat = it)) }
-        LoudSwitch(draft.loudQuotes, label = "حكمة اليوم يرن كالمنبّه") { onChange(draft.copy(loudQuotes = it)) }
-        LoudSwitch(draft.loudContacts, label = "صلة الرحم يرن كالمنبّه") { onChange(draft.copy(loudContacts = it)) }
-        LoudSwitch(draft.loudHabits, label = "الانقطاع عن المهام اليومية يرن كالمنبّه") { onChange(draft.copy(loudHabits = it)) }
     }
 
     val openKind = dialogKind
-    val openGroup = openKind?.let(BuiltInSounds::groupFor)
-    if (openKind != null && openGroup != null) {
-        val available = remember(context, openGroup) { BuiltInSounds.available(context, openGroup) }
+    if (!systemMode && openKind != null) {
+        val openGroup = BuiltInSounds.groupFor(openKind)
+        val available = remember(context, openGroup) {
+            if (openGroup != null) BuiltInSounds.available(context, openGroup) else emptyList()
+        }
         val availableKeys = remember(available) { available.mapTo(HashSet()) { it.entry.key } }
         val stored = draft.customSounds[openKind.name]?.takeIf { it.isNotBlank() }
-        val selectedBuiltInKey = BuiltInSounds.selectBuiltInKey(openGroup, stored, availableKeys)
-        val isCustomRingtone = selectedBuiltInKey == null &&
-            stored != null &&
-            stored != BuiltInSounds.NABDA_TONE_KEY &&
-            !BuiltInSounds.isBuiltInKey(stored)
+        val selectedBuiltInKey = openGroup?.let { BuiltInSounds.selectBuiltInKey(it, stored, availableKeys) }
+        val customUriString = customRingtoneUriString(stored, selectedBuiltInKey)
+        val isCustomRingtone = customUriString != null
+        val phoneRingtoneTitle = rememberRingtoneTitle(customUriString)
         SoundChoiceDialog(
             title = openKind.nameAr,
             available = available,
+            nabdaSoundRes = openKind.soundOwner.soundRes,
             selectedBuiltInKey = selectedBuiltInKey,
             isNabdaSelected = selectedBuiltInKey == null && !isCustomRingtone,
             isPhoneSelected = isCustomRingtone,
+            phoneRingtoneTitle = phoneRingtoneTitle,
             onSelectBuiltIn = { key ->
                 onChange(draft.copy(customSounds = draft.customSounds + (openKind.name to key)))
                 dialogKind = null
@@ -1133,7 +1147,7 @@ internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings
                 dialogKind = null
             },
             onPickFromPhone = {
-                val existingUri = if (isCustomRingtone) stored?.let(Uri::parse) else null
+                val existingUri = customUriString?.let(Uri::parse)
                 dialogKind = null
                 launchRingtonePicker(openKind, existingUri)
             },
@@ -1142,13 +1156,38 @@ internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings
     }
 }
 
+/** Returns the stored value only when it is a phone ringtone URI rather than a built-in key or Nabda tone. */
+private fun customRingtoneUriString(stored: String?, builtInKey: String?): String? = when {
+    builtInKey != null -> null
+    stored == null || stored == BuiltInSounds.NABDA_TONE_KEY || BuiltInSounds.isBuiltInKey(stored) -> null
+    else -> stored
+}
+
+@Composable
+private fun rememberRingtoneTitle(uriString: String?): String? {
+    val context = LocalContext.current
+    // Reading a ringtone title touches the media store, so do it off the main thread.
+    val title by produceState<String?>(null, uriString) {
+        value = uriString?.let {
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    RingtoneManager.getRingtone(context, Uri.parse(it))?.getTitle(context)
+                }.getOrNull()
+            }
+        }
+    }
+    return title
+}
+
 @Composable
 private fun SoundChoiceDialog(
     title: String,
     available: List<BuiltInSounds.ResolvedSound>,
+    nabdaSoundRes: Int,
     selectedBuiltInKey: String?,
     isNabdaSelected: Boolean,
     isPhoneSelected: Boolean,
+    phoneRingtoneTitle: String?,
     onSelectBuiltIn: (String) -> Unit,
     onSelectNabda: () -> Unit,
     onPickFromPhone: () -> Unit,
@@ -1167,14 +1206,15 @@ private fun SoundChoiceDialog(
         }
     }
 
-    fun togglePreview(sound: BuiltInSounds.ResolvedSound) {
-        if (playingKey == sound.entry.key) {
+    fun togglePreview(key: String, resId: Int) {
+        if (resId == 0) return
+        if (playingKey == key) {
             stopPreview()
             return
         }
         stopPreview()
         runCatching {
-            MediaPlayer.create(context, sound.resId)?.apply {
+            MediaPlayer.create(context, resId)?.apply {
                 isLooping = false
                 setOnCompletionListener { mp ->
                     if (playerHolder[0] === mp) {
@@ -1192,7 +1232,7 @@ private fun SoundChoiceDialog(
                     true
                 }
                 playerHolder[0] = this
-                playingKey = sound.entry.key
+                playingKey = key
                 start()
             }
         }.onFailure { stopPreview() }
@@ -1219,6 +1259,7 @@ private fun SoundChoiceDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 stopPreview()
@@ -1240,7 +1281,10 @@ private fun SoundChoiceDialog(
                             style = MaterialTheme.typography.bodyLarge,
                             modifier = Modifier.weight(1f)
                         )
-                        IconButton(onClick = { togglePreview(sound) }) {
+                        IconButton(
+                            onClick = { togglePreview(sound.entry.key, sound.resId) },
+                            modifier = Modifier.size(48.dp)
+                        ) {
                             Icon(
                                 imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
                                 contentDescription = if (isPlaying) "إيقاف المعاينة" else "معاينة"
@@ -1249,15 +1293,17 @@ private fun SoundChoiceDialog(
                     }
                 }
                 item(key = "nabda_tone") {
+                    val isPlaying = playingKey == BuiltInSounds.NABDA_TONE_KEY
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 stopPreview()
                                 onSelectNabda()
                             }
-                            .padding(vertical = 8.dp, horizontal = 4.dp),
+                            .padding(vertical = 4.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
@@ -1268,13 +1314,29 @@ private fun SoundChoiceDialog(
                             }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("نغمة نَبضة", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = "نغمة نَبضة",
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (nabdaSoundRes != 0) {
+                            IconButton(
+                                onClick = { togglePreview(BuiltInSounds.NABDA_TONE_KEY, nabdaSoundRes) },
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                    contentDescription = if (isPlaying) "إيقاف المعاينة" else "معاينة"
+                                )
+                            }
+                        }
                     }
                 }
                 item(key = "phone_ringtone") {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable {
                                 stopPreview()
@@ -1291,7 +1353,16 @@ private fun SoundChoiceDialog(
                             }
                         )
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("نغمة من الموبايل…", style = MaterialTheme.typography.bodyLarge)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("نغمة من الموبايل…", style = MaterialTheme.typography.bodyLarge)
+                            if (isPhoneSelected && !phoneRingtoneTitle.isNullOrBlank()) {
+                                Text(
+                                    text = phoneRingtoneTitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
                     }
                 }
             }
