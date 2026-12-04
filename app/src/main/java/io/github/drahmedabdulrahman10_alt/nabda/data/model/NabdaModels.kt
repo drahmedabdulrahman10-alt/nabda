@@ -135,6 +135,8 @@ data class UserSettings(
     val rotateContactsDaily: Boolean = false,
     /** Today folds done tasks under "المنجزة (n)" when there are more than two. */
     val foldDoneTasks: Boolean = false,
+    /** Group Today's open tasks by prayer windows when a location is configured. */
+    val prayerDayLayout: Boolean = false,
     /** Light haptic when marking a task or daily habit done. */
     val hapticFeedback: Boolean = true,
     /** Weekly summary notification every Thursday at 21:00. */

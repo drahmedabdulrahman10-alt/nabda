@@ -151,6 +151,24 @@ internal fun AppearanceSection(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
+            Text("يومك حوالين الصلاة")
+            Text(
+                text = "مهام اليوم تتقسم على أوقات الصلاة (محتاج موقعك)",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = draft.prayerDayLayout,
+            onCheckedChange = { onChange(draft.copy(prayerDayLayout = it)) }
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
             Text("ترحيل تلقائي لبكرة")
             Text(
                 text = "المهام اللي ما خلصتش تنتقل لليوم الجديد لوحدها بعد 12 بالليل",

@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -38,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -59,6 +62,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import java.util.Calendar
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun priorityColor(priority: TaskPriority): Color = when (priority) {
@@ -95,10 +100,12 @@ fun TodayScreen(
     var draggedTaskId by remember { mutableStateOf<String?>(null) }
     var dragOffset by remember { mutableFloatStateOf(0f) }
     var dragOrder by remember { mutableStateOf<List<String>?>(null) }
+    var nowMinute by remember { mutableIntStateOf(currentMinuteOfDay()) }
 
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
         reminderIssue = reminderProblem(context)
+        nowMinute = currentMinuteOfDay()
         onPauseOrDispose { }
     }
 
@@ -122,6 +129,22 @@ fun TodayScreen(
     val taskActions = rememberTaskActions(viewModel)
 
     val focusState by FocusTimer.state.collectAsStateWithLifecycle()
+    val prayerTimes = data.prayerTimes
+    val usePrayerLayout = data.prayerDayLayout && prayerTimes != null
+
+    LaunchedEffect(usePrayerLayout, data.isToday) {
+        if (usePrayerLayout) {
+            draggedTaskId = null
+            dragOffset = 0f
+            dragOrder = null
+        }
+        if (!usePrayerLayout || !data.isToday) return@LaunchedEffect
+        while (true) {
+            nowMinute = currentMinuteOfDay()
+            val millisIntoMinute = System.currentTimeMillis() % 60_000L
+            delay((60_000L - millisIntoMinute).coerceAtLeast(1_000L))
+        }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         val savedIds = data.tasks.map { it.id }
@@ -129,10 +152,14 @@ fun TodayScreen(
             if (draggedTaskId == null && dragOrder != null && dragOrder == savedIds) dragOrder = null
         }
         val tasksById = data.tasks.associateBy { it.id }
-        val shownTasks = dragOrder
-            ?.takeIf { it.toSet() == tasksById.keys }
-            ?.mapNotNull { tasksById[it] }
-            ?: data.tasks
+        val shownTasks = if (usePrayerLayout) {
+            data.tasks
+        } else {
+            dragOrder
+                ?.takeIf { it.toSet() == tasksById.keys }
+                ?.mapNotNull { tasksById[it] }
+                ?: data.tasks
+        }
         // Optional (settings): done tasks fold under one line when there are more than two.
         // Done tasks sort last and are only dragged among themselves, so the line sits above them.
         var showDone by rememberSaveable(data.selectedDayId) { mutableStateOf(false) }
@@ -205,7 +232,7 @@ fun TodayScreen(
                 }
             } else {
                 val taskItem: @Composable LazyItemScope.(DailyTask) -> Unit = { task ->
-                    val isDragged = task.id == draggedTaskId
+                    val isDragged = !usePrayerLayout && task.id == draggedTaskId
                     val currentIds by rememberUpdatedState(shownTasks.map { it.id })
                     // pointerInput keeps its first lambdas; these give it today's values.
                     val currentTask by rememberUpdatedState(task)
@@ -231,7 +258,7 @@ fun TodayScreen(
                             viewModel.updateTask(task.id, task.title, next, task.reminderMinuteOfDay, task.reminderPrayer)
                         },
                         hapticFeedback = data.hapticFeedback,
-                        swipeEnabled = draggedTaskId == null,
+                        swipeEnabled = usePrayerLayout || draggedTaskId == null,
                         modifier = if (isDragged) {
                             Modifier
                                 .zIndex(1f)
@@ -244,43 +271,61 @@ fun TodayScreen(
                         } else {
                             Modifier.animateItem()
                         },
-                        dragModifier = Modifier.pointerInput(task.id) {
-                            detectDragGesturesAfterLongPress(
-                                onDragStart = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    dragOrder = currentIds
-                                    draggedTaskId = task.id
-                                    dragOffset = 0f
-                                },
-                                onDrag = { change, amount ->
-                                    change.consume()
-                                    dragOffset += amount.y
-                                    val order = dragOrder ?: return@detectDragGesturesAfterLongPress
-                                    val items = listState.layoutInfo.visibleItemsInfo
-                                    val current = items.firstOrNull { it.key == task.id }
-                                        ?: return@detectDragGesturesAfterLongPress
-                                    val center = (current.offset + dragOffset + current.size / 2f).toInt()
-                                    val target = items.firstOrNull {
-                                        it.key != task.id && it.key in order && center in it.offset until it.offset + it.size &&
-                                            // Tasks only move among those of the same importance.
-                                            currentTasksById[it.key]?.let { other ->
-                                                other.isCompleted == currentTask.isCompleted && other.priorityEnum == currentTask.priorityEnum
-                                            } == true
-                                    }
-                                    if (target != null) {
-                                        val from = order.indexOf(task.id)
-                                        val to = order.indexOf(target.key)
-                                        dragOrder = order.toMutableList().apply { add(to, removeAt(from)) }
-                                        dragOffset -= (target.offset - current.offset)
-                                    }
-                                },
-                                onDragEnd = { endDrag() },
-                                onDragCancel = { endDrag() }
-                            )
+                        dragModifier = if (usePrayerLayout) {
+                            Modifier
+                        } else {
+                            Modifier.pointerInput(task.id) {
+                                detectDragGesturesAfterLongPress(
+                                    onDragStart = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        dragOrder = currentIds
+                                        draggedTaskId = task.id
+                                        dragOffset = 0f
+                                    },
+                                    onDrag = { change, amount ->
+                                        change.consume()
+                                        dragOffset += amount.y
+                                        val order = dragOrder ?: return@detectDragGesturesAfterLongPress
+                                        val items = listState.layoutInfo.visibleItemsInfo
+                                        val current = items.firstOrNull { it.key == task.id }
+                                            ?: return@detectDragGesturesAfterLongPress
+                                        val center = (current.offset + dragOffset + current.size / 2f).toInt()
+                                        val target = items.firstOrNull {
+                                            it.key != task.id && it.key in order && center in it.offset until it.offset + it.size &&
+                                                // Tasks only move among those of the same importance.
+                                                currentTasksById[it.key]?.let { other ->
+                                                    other.isCompleted == currentTask.isCompleted && other.priorityEnum == currentTask.priorityEnum
+                                                } == true
+                                        }
+                                        if (target != null) {
+                                            val from = order.indexOf(task.id)
+                                            val to = order.indexOf(target.key)
+                                            dragOrder = order.toMutableList().apply { add(to, removeAt(from)) }
+                                            dragOffset -= (target.offset - current.offset)
+                                        }
+                                    },
+                                    onDragEnd = { endDrag() },
+                                    onDragCancel = { endDrag() }
+                                )
+                            }
                         }
                     )
                 }
-                items(openTasks, key = { it.id }) { taskItem(it) }
+                if (usePrayerLayout) {
+                    val activeWindow = if (data.isToday) currentWindow(nowMinute, prayerTimes) else null
+                    val groups = groupTasksByPrayerWindow(openTasks, prayerTimes)
+                    for ((window, groupTasks) in groups) {
+                        item(key = "prayer_window_${window.name}") {
+                            PrayerWindowHeader(
+                                window = window,
+                                isCurrent = window == activeWindow
+                            )
+                        }
+                        items(groupTasks, key = { it.id }) { taskItem(it) }
+                    }
+                } else {
+                    items(openTasks, key = { it.id }) { taskItem(it) }
+                }
                 if (foldDone) {
                     item(key = "done_fold") {
                         Row(
@@ -359,5 +404,49 @@ fun TodayScreen(
             },
             onAnalyzeAndAdd = { text -> viewModel.addTasksViaAi(text) { showAiDialog = false } }
         )
+    }
+}
+
+private fun currentMinuteOfDay(): Int {
+    val cal = Calendar.getInstance()
+    return cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+}
+
+@Composable
+private fun PrayerWindowHeader(
+    window: PrayerWindow,
+    isCurrent: Boolean
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 4.dp)
+    ) {
+        Text(
+            text = window.titleAr,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.SemiBold,
+            color = if (isCurrent) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            }
+        )
+        if (isCurrent) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "دلوقتي",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .background(
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        RoundedCornerShape(8.dp)
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+        }
     }
 }

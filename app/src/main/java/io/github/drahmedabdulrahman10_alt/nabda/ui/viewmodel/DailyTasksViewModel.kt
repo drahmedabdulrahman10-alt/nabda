@@ -19,7 +19,11 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.AsrMadhab
 import io.github.drahmedabdulrahman10_alt.nabda.util.Prayer
+import io.github.drahmedabdulrahman10_alt.nabda.util.PrayerMethod
+import io.github.drahmedabdulrahman10_alt.nabda.util.PrayerTimes
+import io.github.drahmedabdulrahman10_alt.nabda.util.calculatePrayerTimes
 import io.github.drahmedabdulrahman10_alt.nabda.util.fallbackMinuteAfterPrayer
 import java.time.LocalDate
 import java.time.ZoneId
@@ -86,6 +90,10 @@ data class DailyScreenData(
     val totalCount: Int = 0,
     /** Done tasks fold under one line (a setting, off by default). */
     val foldDoneTasks: Boolean = false,
+    /** Group open tasks by prayer windows when a location is configured (off by default). */
+    val prayerDayLayout: Boolean = false,
+    /** Prayer times for the selected day when a location is set; null without a location. */
+    val prayerTimes: PrayerTimes? = null,
     /** Light haptic when marking a task or daily habit done. */
     val hapticFeedback: Boolean = true,
     val whatsAppMessage: String = DEFAULT_WHATSAPP_MESSAGE
@@ -513,6 +521,18 @@ class DailyTasksViewModel(
         val completed = dayTasks.count { it.isCompleted } +
             fixedStatus.count { it.isCompletedOnSelectedDay } +
             pinnedStatus.count { it.isCompletedOnSelectedDay }
+        val prayerTimes = userSettings.prayerLat?.takeIf { it.isFinite() }?.let { lat ->
+            userSettings.prayerLon?.takeIf { it.isFinite() }?.let { lon ->
+                val selectedDate = dayDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+                calculatePrayerTimes(
+                    date = selectedDate,
+                    latitude = lat,
+                    longitude = lon,
+                    method = PrayerMethod.fromString(userSettings.prayerMethod),
+                    asrMadhab = AsrMadhab.fromString(userSettings.asrMadhab)
+                )
+            }
+        }
 
         return DailyScreenData(
             selectedDayId = selectedDayId,
@@ -533,6 +553,8 @@ class DailyTasksViewModel(
             completedCount = completed,
             totalCount = total,
             foldDoneTasks = userSettings.foldDoneTasks,
+            prayerDayLayout = userSettings.prayerDayLayout,
+            prayerTimes = prayerTimes,
             hapticFeedback = userSettings.hapticFeedback,
             whatsAppMessage = userSettings.whatsAppMessage
         )

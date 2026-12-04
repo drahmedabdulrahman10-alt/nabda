@@ -182,6 +182,7 @@ object SettingsJson {
         put("useRandomTimeForContacts", s.useRandomTimeForContacts)
         put("rotateContactsDaily", s.rotateContactsDaily)
         put("foldDoneTasks", s.foldDoneTasks)
+        put("prayerDayLayout", s.prayerDayLayout)
         put("hapticFeedback", s.hapticFeedback)
         put("weeklySummaryEnabled", s.weeklySummaryEnabled)
         put("autoCarryUnfinished", s.autoCarryUnfinished)
@@ -272,6 +273,7 @@ object SettingsJson {
             useRandomTimeForContacts = o.optBoolean("useRandomTimeForContacts", d.useRandomTimeForContacts),
             rotateContactsDaily = o.optBoolean("rotateContactsDaily", d.rotateContactsDaily),
             foldDoneTasks = o.optBoolean("foldDoneTasks", d.foldDoneTasks),
+            prayerDayLayout = o.optBoolean("prayerDayLayout", d.prayerDayLayout),
             hapticFeedback = o.optBoolean("hapticFeedback", d.hapticFeedback),
             weeklySummaryEnabled = o.optBoolean("weeklySummaryEnabled", d.weeklySummaryEnabled),
             autoCarryUnfinished = o.optBoolean("autoCarryUnfinished", d.autoCarryUnfinished),
