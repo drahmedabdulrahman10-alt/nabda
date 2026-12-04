@@ -4,6 +4,7 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import java.security.KeyStore
+import java.util.concurrent.ConcurrentHashMap
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -21,14 +22,30 @@ object SecretBox {
     private const val PREFIX = "enc1:"
     private const val TAG_BITS = 128
 
+    // Every settings save writes the keys again. Remembering the last stored form of each key (in
+    // memory only; the plain key is in memory anyway) means an unchanged key keeps its ciphertext
+    // and only a key that really changed is encrypted, with no Keystore work on other saves.
+    private val storedByPlain = ConcurrentHashMap<String, String>()
+    private val plainByStored = ConcurrentHashMap<String, String>()
+
+    private fun remember(plain: String, stored: String) {
+        if (storedByPlain.size >= 8) {
+            storedByPlain.clear()
+            plainByStored.clear()
+        }
+        storedByPlain[plain] = stored
+        plainByStored[stored] = plain
+    }
+
     fun encrypt(plain: String): String {
         if (plain.isEmpty()) return ""
+        storedByPlain[plain]?.let { return it }
         return try {
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, key())
             val iv = Base64.encodeToString(cipher.iv, Base64.NO_WRAP)
             val body = Base64.encodeToString(cipher.doFinal(plain.toByteArray(Charsets.UTF_8)), Base64.NO_WRAP)
-            "$PREFIX$iv:$body"
+            "$PREFIX$iv:$body".also { remember(plain, it) }
         } catch (e: Exception) {
             // Keystore unavailable: keep the app working rather than losing the key.
             plain
@@ -39,11 +56,13 @@ object SecretBox {
 
     fun decrypt(stored: String): String {
         if (!stored.startsWith(PREFIX)) return stored
+        plainByStored[stored]?.let { return it }
         return try {
             val (iv, body) = stored.removePrefix(PREFIX).split(':', limit = 2)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(TAG_BITS, Base64.decode(iv, Base64.NO_WRAP)))
             String(cipher.doFinal(Base64.decode(body, Base64.NO_WRAP)), Charsets.UTF_8)
+                .also { if (it.isNotEmpty()) remember(it, stored) }
         } catch (e: Exception) {
             ""
         }
