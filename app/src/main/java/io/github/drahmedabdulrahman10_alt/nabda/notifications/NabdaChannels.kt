@@ -3,7 +3,6 @@ package io.github.drahmedabdulrahman10_alt.nabda.notifications
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.content.ContentResolver
 import android.content.Context
 import android.media.AudioAttributes
 import android.net.Uri
@@ -71,8 +70,12 @@ object NabdaChannels {
     // Channels from before each kind had its own sound.
     private val OLD_IDS = listOf("quotes", "contacts", "habits", "fixed_task_reminders", "task_reminders", "focus_alerts")
 
-    fun nabdaSound(context: Context, kind: Kind): Uri =
-        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/${kind.soundOwner.soundRes}")
+    fun nabdaSound(context: Context, kind: Kind): Uri {
+        val resId = kind.soundOwner.soundRes
+        if (resId == 0) return Uri.EMPTY
+        val entryName = context.resources.getResourceEntryName(resId)
+        return Uri.parse(BuiltInSounds.rawResourceUriString(context.packageName, entryName))
+    }
 
     /** The sound a kind plays now: the phone's for all, the user's pick, or Nabda's own tone. */
     fun soundFor(context: Context, kind: Kind): Uri {
@@ -104,7 +107,7 @@ object NabdaChannels {
 
     fun channelId(context: Context, kind: Kind, loud: Boolean) =
         if (kind.silent) "${kind.baseId}_v3"
-        else kind.baseId + (if (loud) "_loud" else "_v2") + soundKey(context, kind)
+        else kind.baseId + (if (loud) "_loud4" else "_v4") + soundKey(context, kind)
 
     /** The channel to post on for a kind, following the user's choices. */
     fun resolve(context: Context, kind: Kind): String = channelId(context, kind, isLoud(context, kind))
@@ -173,13 +176,17 @@ object NabdaChannels {
         }
         val wantedIds = wanted.mapTo(HashSet()) { it.id }
         // Remove channels of an earlier sound choice (and the very first single-sound ones).
-        manager.notificationChannels
-            .map { it.id }
-            .filter { id -> id in OLD_IDS || (Kind.entries.any { id.startsWith(it.baseId + "_") } && id !in wantedIds) }
+        obsoleteChannelIds(manager.notificationChannels.map { it.id }, wantedIds)
             .forEach { manager.deleteNotificationChannel(it) }
         manager.createNotificationChannels(wanted)
         created.set(true)
     }
+
+    /** Returns outdated channels owned by Nabda, never deleting any id in [wantedIds]. */
+    internal fun obsoleteChannelIds(existingIds: Iterable<String>, wantedIds: Set<String>): List<String> =
+        existingIds.filter { id ->
+            id !in wantedIds && (id in OLD_IDS || Kind.entries.any { id.startsWith(it.baseId + "_") })
+        }
 
     private val created = AtomicBoolean(false)
 

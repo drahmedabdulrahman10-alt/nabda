@@ -66,14 +66,22 @@ class TodayWidgetProvider : AppWidgetProvider() {
         runAsync {
             val repository = RepositoryModule.provideNabdaRepository(appContext)
             if (intent.action == ACTION_TOGGLE_FIXED) {
-                // A daily task is only shown while not done today, so this marks it done.
+                // Daily rows only appear while open today, so quick repeated taps must only mark done.
                 val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
                 val done = repository.observeFixedTaskCompletions().first()
                     .any { it.fixedTaskId == taskId && it.dayId == todayId }
-                repository.toggleFixedTaskCompletion(taskId, todayId, currentlyCompleted = done)
+                if (!done) repository.toggleFixedTaskCompletion(taskId, todayId, currentlyCompleted = false)
             } else {
                 val task = repository.observeTasks().first().firstOrNull { it.id == taskId }
-                if (task != null) repository.toggleTaskCompleted(task.id, !task.isCompleted)
+                if (task != null) {
+                    // Use the row's target state so two quick taps before a redraw do not undo each other.
+                    val wanted = if (intent.hasExtra(EXTRA_DONE)) {
+                        intent.getBooleanExtra(EXTRA_DONE, !task.isCompleted)
+                    } else {
+                        !task.isCompleted
+                    }
+                    if (task.isCompleted != wanted) repository.toggleTaskCompleted(task.id, wanted)
+                }
             }
             update(appContext)
         }
@@ -95,6 +103,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TOGGLE_TASK = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_TOGGLE"
         private const val ACTION_TOGGLE_FIXED = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_TOGGLE_FIXED"
         private const val EXTRA_TASK_ID = "task_id"
+        private const val EXTRA_DONE = "done"
         private const val ACTION_MIDNIGHT = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_MIDNIGHT"
         private const val REQUEST_MIDNIGHT = 4001
 
@@ -192,7 +201,10 @@ class TodayWidgetProvider : AppWidgetProvider() {
                     line is Line.Task -> {
                         bindTask(context, views, row, line.task, textColor, secondary)
                         views.setViewVisibility(row.row, View.VISIBLE)
-                        views.setOnClickPendingIntent(row.check, toggle(context, 100 + index, ACTION_TOGGLE_TASK, line.task.id))
+                        views.setOnClickPendingIntent(
+                            row.check,
+                            toggle(context, 100 + index, ACTION_TOGGLE_TASK, line.task.id, wantedDone = !line.task.isCompleted)
+                        )
                         views.setOnClickPendingIntent(row.text, open)
                     }
                     line is Line.Daily -> {
@@ -203,7 +215,10 @@ class TodayWidgetProvider : AppWidgetProvider() {
                         views.setViewVisibility(row.tag, View.GONE)
                         views.setViewVisibility(row.dot, View.GONE)
                         views.setViewVisibility(row.row, View.VISIBLE)
-                        views.setOnClickPendingIntent(row.check, toggle(context, 100 + index, ACTION_TOGGLE_FIXED, line.id))
+                        views.setOnClickPendingIntent(
+                            row.check,
+                            toggle(context, 100 + index, ACTION_TOGGLE_FIXED, line.id, wantedDone = true)
+                        )
                         views.setOnClickPendingIntent(row.text, open)
                     }
                     else -> views.setViewVisibility(row.row, View.GONE)
@@ -287,13 +302,20 @@ class TodayWidgetProvider : AppWidgetProvider() {
             views.setInt(R.id.widget_add, "setColorFilter", colors.onPrimary.toArgb())
         }
 
-        private fun toggle(context: Context, requestCode: Int, action: String, taskId: String): PendingIntent =
+        private fun toggle(
+            context: Context,
+            requestCode: Int,
+            action: String,
+            taskId: String,
+            wantedDone: Boolean
+        ): PendingIntent =
             PendingIntent.getBroadcast(
                 context,
                 requestCode,
                 Intent(context, TodayWidgetProvider::class.java).apply {
                     this.action = action
                     putExtra(EXTRA_TASK_ID, taskId)
+                    putExtra(EXTRA_DONE, wantedDone)
                 },
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )

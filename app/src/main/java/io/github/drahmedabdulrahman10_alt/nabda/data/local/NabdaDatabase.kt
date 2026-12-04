@@ -64,30 +64,65 @@ class NabdaDatabase(context: Context) : SQLiteOpenHelper(context, "nabda.db", nu
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         // v2: daily tasks can repeat on chosen weekdays; existing ones keep repeating every day.
-        if (oldVersion < 2) db.execSQL("ALTER TABLE fixed_tasks ADD COLUMN $WEEK_DAYS_COLUMN")
+        if (oldVersion < 2) addColumnIfMissing(db, "fixed_tasks", "week_days", WEEK_DAYS_DEF)
         // v3: optional reminder time on a task.
-        if (oldVersion < 3) db.execSQL("ALTER TABLE tasks ADD COLUMN $REMIND_COLUMN")
+        if (oldVersion < 3) addColumnIfMissing(db, "tasks", "remind_minute", REMIND_DEF)
         // v4: tasks can be reordered by hand; existing ones keep the order they were added in.
         if (oldVersion < 4) {
-            db.execSQL("ALTER TABLE tasks ADD COLUMN $ORDER_COLUMN")
-            db.execSQL("UPDATE tasks SET ord = created_at")
+            if (addColumnIfMissing(db, "tasks", "ord", ORDER_DEF)) {
+                db.execSQL("UPDATE tasks SET ord = created_at")
+            }
         }
         // v5: a task can come from a goal step, tasks count focus sessions, and a goal can be this week's focus.
         if (oldVersion < 5) {
-            db.execSQL("ALTER TABLE tasks ADD COLUMN goal_id TEXT")
-            db.execSQL("ALTER TABLE tasks ADD COLUMN milestone_id TEXT")
-            db.execSQL("ALTER TABLE tasks ADD COLUMN $POMO_PLANNED_COLUMN")
-            db.execSQL("ALTER TABLE tasks ADD COLUMN $POMO_DONE_COLUMN")
-            db.execSQL("ALTER TABLE goals ADD COLUMN focus_week TEXT")
+            addColumnIfMissing(db, "tasks", "goal_id", "TEXT")
+            addColumnIfMissing(db, "tasks", "milestone_id", "TEXT")
+            addColumnIfMissing(db, "tasks", "pomo_planned", POMO_PLANNED_DEF)
+            addColumnIfMissing(db, "tasks", "pomo_done", POMO_DONE_DEF)
+            addColumnIfMissing(db, "goals", "focus_week", "TEXT")
         }
     }
 
+    override fun onDowngrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        // Keep all data: schema changes only append columns and queries read columns by name,
+        // so extra columns from a newer build are harmless and re-upgrading later is idempotent.
+    }
+
+    /** Adds [column] to [table] only if missing; returns true when the column was just added. */
+    private fun addColumnIfMissing(
+        db: SQLiteDatabase,
+        table: String,
+        column: String,
+        definition: String
+    ): Boolean {
+        val exists = db.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (nameIndex >= 0 && cursor.getString(nameIndex).equals(column, ignoreCase = true)) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (exists) return false
+        db.execSQL("ALTER TABLE $table ADD COLUMN $column $definition")
+        return true
+    }
+
     private companion object {
-        const val WEEK_DAYS_COLUMN = "week_days INTEGER NOT NULL DEFAULT ${FixedTask.EVERY_DAY}"
-        const val REMIND_COLUMN = "remind_minute INTEGER"
-        const val ORDER_COLUMN = "ord INTEGER NOT NULL DEFAULT 0"
-        const val POMO_PLANNED_COLUMN = "pomo_planned INTEGER NOT NULL DEFAULT 0"
-        const val POMO_DONE_COLUMN = "pomo_done INTEGER NOT NULL DEFAULT 0"
+        const val WEEK_DAYS_DEF = "INTEGER NOT NULL DEFAULT ${FixedTask.EVERY_DAY}"
+        const val REMIND_DEF = "INTEGER"
+        const val ORDER_DEF = "INTEGER NOT NULL DEFAULT 0"
+        const val POMO_PLANNED_DEF = "INTEGER NOT NULL DEFAULT 0"
+        const val POMO_DONE_DEF = "INTEGER NOT NULL DEFAULT 0"
+
+        const val WEEK_DAYS_COLUMN = "week_days $WEEK_DAYS_DEF"
+        const val REMIND_COLUMN = "remind_minute $REMIND_DEF"
+        const val ORDER_COLUMN = "ord $ORDER_DEF"
+        const val POMO_PLANNED_COLUMN = "pomo_planned $POMO_PLANNED_DEF"
+        const val POMO_DONE_COLUMN = "pomo_done $POMO_DONE_DEF"
     }
 
     private fun seedDefaults(db: SQLiteDatabase) {

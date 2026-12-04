@@ -1,7 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.notifications
 
 import android.annotation.SuppressLint
-import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 
@@ -79,18 +78,22 @@ object BuiltInSounds {
         return null
     }
 
+    /** Builds a name-based raw resource URI so numeric R.raw shifts never break saved channels. */
+    internal fun rawResourceUriString(packageName: String, rawName: String): String =
+        "android.resource://$packageName/raw/$rawName"
+
     @SuppressLint("DiscouragedApi")
     private fun rawResId(context: Context, rawName: String): Int =
         context.resources.getIdentifier(rawName, "raw", context.packageName)
 
-    private fun resourceUri(context: Context, resId: Int): Uri =
-        Uri.parse("${ContentResolver.SCHEME_ANDROID_RESOURCE}://${context.packageName}/$resId")
+    private fun resourceUri(context: Context, rawName: String): Uri =
+        Uri.parse(rawResourceUriString(context.packageName, rawName))
 
     fun available(context: Context, group: Group): List<ResolvedSound> =
         entries.mapNotNull { entry ->
             if (entry.group != group) return@mapNotNull null
             val id = rawResId(context, entry.rawName)
-            if (id == 0) null else ResolvedSound(entry, id, resourceUri(context, id))
+            if (id == 0) null else ResolvedSound(entry, id, resourceUri(context, entry.rawName))
         }
 
     fun availableByKey(context: Context, group: Group): Map<String, ResolvedSound> =
@@ -100,6 +103,6 @@ object BuiltInSounds {
 
     fun fajrUri(context: Context): Uri? {
         val id = rawResId(context, FAJR_RAW_NAME)
-        return if (id == 0) null else resourceUri(context, id)
+        return if (id == 0) null else resourceUri(context, FAJR_RAW_NAME)
     }
 }

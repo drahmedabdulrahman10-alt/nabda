@@ -90,4 +90,67 @@ class BuiltInSoundsTest {
             )
         )
     }
+
+    @Test
+    fun rawResourceUriString_usesResourceNameNotNumericId() {
+        val pkg = "io.github.drahmedabdulrahman10_alt.nabda"
+        assertEquals(
+            "android.resource://$pkg/raw/sound_task_bell",
+            BuiltInSounds.rawResourceUriString(pkg, "sound_task_bell")
+        )
+        assertEquals(
+            "android.resource://$pkg/raw/adhan_abdulbasit",
+            BuiltInSounds.rawResourceUriString(pkg, "adhan_abdulbasit")
+        )
+        assertEquals(
+            "android.resource://$pkg/raw/adhan_fajr",
+            BuiltInSounds.rawResourceUriString(pkg, "adhan_fajr")
+        )
+    }
+
+    @Test
+    fun obsoleteChannelIds_removesOldVersionsAndNeverDeletesWantedChannels() {
+        val wanted = setOf(
+            "prayer_v4_abc123",
+            "prayer_loud4_abc123",
+            "prayer_fajr_v4_def456",
+            "prayer_fajr_loud4_def456",
+            "prayer_status_v3",
+            "task_reminders_v4",
+            "task_reminders_loud4",
+            "fixed_task_reminders_v4",
+            "fixed_task_reminders_loud4"
+        )
+        val existing = wanted.toList() + listOf(
+            "task_reminders",
+            "fixed_task_reminders",
+            "focus_alerts",
+            "task_reminders_v2",
+            "task_reminders_loud",
+            "task_reminders_loud_99aa",
+            "fixed_task_reminders_v2_11bb",
+            "prayer_v2",
+            "prayer_loud_oldhash",
+            "prayer_fajr_loud_oldhash",
+            "focus_running"
+        )
+
+        val obsolete = NabdaChannels.obsoleteChannelIds(existing, wanted).toSet()
+
+        assertEquals(
+            setOf(
+                "task_reminders",
+                "fixed_task_reminders",
+                "focus_alerts",
+                "task_reminders_v2",
+                "task_reminders_loud",
+                "task_reminders_loud_99aa",
+                "fixed_task_reminders_v2_11bb",
+                "prayer_v2",
+                "prayer_loud_oldhash",
+                "prayer_fajr_loud_oldhash"
+            ),
+            obsolete
+        )
+    }
 }

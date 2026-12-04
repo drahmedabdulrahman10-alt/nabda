@@ -34,6 +34,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 
 /**
  * Local reminders. Each reminder is a one-shot alarm; when it fires, the receiver builds the
@@ -105,6 +106,9 @@ object NabdaNotificationEngine {
     private const val PREFS = "nabda_reminders"
     private const val KEY_FIXED_CODES = "fixed_codes"
     private const val KEY_TASK_CODES = "task_codes"
+    private const val KEY_FIXED_CODE_MAP = "fixed_code_map"
+    private const val KEY_TASK_CODE_MAP = "task_code_map"
+    private val codeMapLock = Any()
 
     fun hasNotificationPermission(context: Context): Boolean =
         Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
@@ -235,7 +239,7 @@ object NabdaNotificationEngine {
                 val task = repository.observeTasks().first()
                     .firstOrNull { it.id == taskId && !it.isCompleted && it.reminderMinuteOfDay != null }
                     ?: return
-                val id = taskRequestCode(task.id)
+                val id = taskRequestCode(context, task.id)
                 postNotification(
                     context,
                     NabdaChannels.Kind.TASKS,
@@ -256,7 +260,7 @@ object NabdaNotificationEngine {
                 val alreadyDone = repository.observeFixedTaskCompletions().first()
                     .any { it.fixedTaskId == taskId && it.dayId == todayId }
                 if (alreadyDone) return
-                val id = requestCodeFor(task)
+                val id = requestCodeFor(context, task)
                 postNotification(
                     context,
                     NabdaChannels.Kind.FIXED_TASKS,
@@ -396,10 +400,11 @@ object NabdaNotificationEngine {
         // Per-task reminders: remember which alarms exist so removed tasks get theirs cancelled.
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val previousCodes = prefs.getStringSet(KEY_FIXED_CODES, emptySet()).orEmpty()
+        val activeFixedTasks = fixedTasks.filter { it.isActive && it.reminderEnabled }
+        val fixedCodeMap = reconcileCodeMap(prefs, KEY_FIXED_CODE_MAP, activeFixedTasks.mapTo(HashSet()) { it.id })
         val currentCodes = HashSet<String>()
-        for (task in fixedTasks) {
-            if (!task.isActive || !task.reminderEnabled) continue
-            val code = requestCodeFor(task)
+        for (task in activeFixedTasks) {
+            val code = REQUEST_FIXED_BASE + fixedCodeMap.getValue(task.id)
             currentCodes += code.toString()
             scheduleSlot(
                 context = context,
@@ -426,7 +431,14 @@ object NabdaNotificationEngine {
         val previousTaskCodes = prefs.getStringSet(KEY_TASK_CODES, emptySet()).orEmpty()
         val currentTaskCodes = HashSet<String>()
         val now = System.currentTimeMillis()
-        for (task in repository.observeTasks().first()) {
+        val allTasks = repository.observeTasks().first()
+        // Keep indices allocated while a task is unfinished with a reminder so an already-posted
+        // notification and its snooze button keep the same index after the trigger time passes.
+        val activeTaskIds = allTasks
+            .filter { !it.isCompleted && it.reminderMinuteOfDay != null }
+            .mapTo(HashSet()) { it.id }
+        val taskCodeMap = reconcileCodeMap(prefs, KEY_TASK_CODE_MAP, activeTaskIds)
+        for (task in allTasks) {
             val minute = task.reminderMinuteOfDay ?: continue
             if (task.isCompleted) continue
             val day = ArabicCalendarUtils.dateFromDayId(task.dayId) ?: continue
@@ -438,7 +450,7 @@ object NabdaNotificationEngine {
                 set(Calendar.MILLISECOND, 0)
             }.timeInMillis
             if (triggerAt <= now) continue
-            val code = taskRequestCode(task.id)
+            val code = REQUEST_TASK_BASE + taskCodeMap.getValue(task.id)
             currentTaskCodes += code.toString()
             setAlarm(context, triggerAt, taskPendingIntent(context, code, task.id))
         }
@@ -641,7 +653,7 @@ object NabdaNotificationEngine {
             ACTION_TASK_SNOOZE -> setAlarm(
                 context,
                 System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L,
-                taskPendingIntent(context, REQUEST_SNOOZE_BASE + (taskId.hashCode() and 0xFFFFF), taskId)
+                taskPendingIntent(context, taskSnoozeRequestCode(context, taskId), taskId)
             )
             ACTION_FIXED_DONE -> {
                 val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
@@ -668,7 +680,11 @@ object NabdaNotificationEngine {
             .cancel(intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0))
     }
 
-    private fun taskRequestCode(taskId: String): Int = REQUEST_TASK_BASE + (taskId.hashCode() and 0xFFFFF)
+    private fun taskRequestCode(context: Context, taskId: String): Int =
+        REQUEST_TASK_BASE + codeIndex(context, KEY_TASK_CODE_MAP, taskId)
+
+    private fun taskSnoozeRequestCode(context: Context, taskId: String): Int =
+        REQUEST_SNOOZE_BASE + codeIndex(context, KEY_TASK_CODE_MAP, taskId)
 
     private fun taskPendingIntent(context: Context, requestCode: Int, taskId: String?): PendingIntent =
         PendingIntent.getBroadcast(
@@ -699,7 +715,31 @@ object NabdaNotificationEngine {
         }
     }
 
-    private fun requestCodeFor(task: FixedTask): Int = REQUEST_FIXED_BASE + (task.id.hashCode() and 0xFFFFF)
+    private fun requestCodeFor(context: Context, task: FixedTask): Int =
+        REQUEST_FIXED_BASE + codeIndex(context, KEY_FIXED_CODE_MAP, task.id)
+
+    private fun codeIndex(context: Context, mapKey: String, id: String): Int = synchronized(codeMapLock) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val existing = ReminderCodeAllocator.parse(prefs.getString(mapKey, null))
+        val (index, updated) = ReminderCodeAllocator.allocate(existing, id)
+        if (updated !== existing) {
+            prefs.edit().putString(mapKey, ReminderCodeAllocator.encode(updated)).apply()
+        }
+        index
+    }
+
+    private fun reconcileCodeMap(
+        prefs: android.content.SharedPreferences,
+        mapKey: String,
+        activeIds: Set<String>
+    ): Map<String, Int> = synchronized(codeMapLock) {
+        val existing = ReminderCodeAllocator.parse(prefs.getString(mapKey, null))
+        val updated = ReminderCodeAllocator.reconcile(existing, activeIds)
+        if (updated != existing) {
+            prefs.edit().putString(mapKey, ReminderCodeAllocator.encode(updated)).apply()
+        }
+        updated
+    }
 
     private fun scheduleSlot(
         context: Context,
@@ -761,4 +801,64 @@ object NabdaNotificationEngine {
 
         setAlarm(context, triggerAt, pendingIntent)
     }
+}
+
+/**
+ * Pure allocator for stable, collision-free reminder indices mapped by task id.
+ * Existing ids keep their index; removed ids release their index for reuse.
+ */
+internal object ReminderCodeAllocator {
+
+    fun reconcile(existing: Map<String, Int>, activeIds: Set<String>): Map<String, Int> {
+        val result = LinkedHashMap<String, Int>(activeIds.size)
+        val used = HashSet<Int>(activeIds.size)
+        for ((id, index) in existing) {
+            if (id in activeIds && index >= 0 && used.add(index)) {
+                result[id] = index
+            }
+        }
+        var next = 0
+        for (id in activeIds.sorted()) {
+            if (id in result) continue
+            while (next in used) next++
+            result[id] = next
+            used.add(next)
+            next++
+        }
+        return result
+    }
+
+    fun allocate(existing: Map<String, Int>, id: String): Pair<Int, Map<String, Int>> {
+        val current = existing[id]
+        if (current != null && current >= 0) return current to existing
+        val used = existing.values.filterTo(HashSet()) { it >= 0 }
+        var next = 0
+        while (next in used) next++
+        val updated = LinkedHashMap(existing)
+        updated[id] = next
+        return next to updated
+    }
+
+    fun parse(raw: String?): Map<String, Int> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        val json = try {
+            JSONObject(raw)
+        } catch (e: Exception) {
+            return emptyMap()
+        }
+        val result = LinkedHashMap<String, Int>()
+        val keys = json.keys()
+        while (keys.hasNext()) {
+            val key = keys.next()
+            val value = json.optInt(key, -1)
+            if (value >= 0) result[key] = value
+        }
+        return result
+    }
+
+    fun encode(map: Map<String, Int>): String = JSONObject().apply {
+        for ((id, index) in map) {
+            if (index >= 0) put(id, index)
+        }
+    }.toString()
 }
