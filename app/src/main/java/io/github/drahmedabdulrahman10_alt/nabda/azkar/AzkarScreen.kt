@@ -163,7 +163,11 @@ private fun AzkarList(kind: AzkarKind, progress: AzkarProgress, onClose: () -> U
         }
         item(key = "end") {
             if (current == -1) {
-                FinishedCard(kind, marked)
+                FinishedCard(kind, marked) {
+                    counts.clear()
+                    progress.reset(kind)
+                    marked = null
+                }
             } else {
                 OutlinedButton(
                     onClick = {
@@ -281,7 +285,7 @@ private fun ZikrCard(zikr: Zikr, count: Int, onTap: () -> Unit) {
 }
 
 @Composable
-private fun FinishedCard(kind: AzkarKind, marked: Boolean?) {
+private fun FinishedCard(kind: AzkarKind, marked: Boolean?, onStartOver: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.primaryContainer,
@@ -305,6 +309,8 @@ private fun FinishedCard(kind: AzkarKind, marked: Boolean?) {
                     modifier = Modifier.padding(top = 4.dp)
                 )
             }
+            // Reading them again does not undo the daily task.
+            TextButton(onClick = onStartOver) { Text("ابدأ من الأول") }
         }
     }
 }

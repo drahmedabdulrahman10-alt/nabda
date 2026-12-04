@@ -84,6 +84,13 @@ class AzkarProgress(context: Context) {
         edit.putInt(kind.id + "_" + key, count).apply()
     }
 
+    /** Starts [kind] over for today (to read it again). */
+    fun reset(kind: AzkarKind) {
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(kind.id + "_") }.forEach(edit::remove)
+        edit.apply()
+    }
+
     var masbaha: Int
         get() = prefs.getInt(KEY_MASBAHA, 0)
         set(value) = prefs.edit().putInt(KEY_MASBAHA, value).apply()
