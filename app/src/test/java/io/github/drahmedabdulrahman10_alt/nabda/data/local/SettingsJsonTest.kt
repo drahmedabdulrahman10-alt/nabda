@@ -23,6 +23,7 @@ class SettingsJsonTest {
             useRandomTimeForContacts = true,
             rotateContactsDaily = true,
             foldDoneTasks = true,
+            autoCarryUnfinished = true,
             contactNotificationHour = 21,
             contactNotificationMinute = 15,
             contactRandomStartHour = 18,
@@ -90,6 +91,7 @@ class SettingsJsonTest {
         val loaded = SettingsJson.fromJson(legacyJson)
         assertEquals("DARK", loaded.themeMode)
         assertEquals(3, loaded.habitMissedDays)
+        assertEquals(false, loaded.autoCarryUnfinished)
         assertEquals(defaults.whatsAppMessage, loaded.whatsAppMessage)
         assertEquals(null, loaded.prayerLat)
         assertEquals(null, loaded.prayerLon)

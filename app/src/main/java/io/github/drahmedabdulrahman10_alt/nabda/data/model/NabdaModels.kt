@@ -131,6 +131,8 @@ data class UserSettings(
     val rotateContactsDaily: Boolean = false,
     /** Today folds done tasks under "المنجزة (n)" when there are more than two. */
     val foldDoneTasks: Boolean = false,
+    /** Moves unfinished tasks from earlier days into today after midnight. */
+    val autoCarryUnfinished: Boolean = false,
     val contactNotificationHour: Int = 19,
     val contactNotificationMinute: Int = 0,
     val contactRandomStartHour: Int = 19,

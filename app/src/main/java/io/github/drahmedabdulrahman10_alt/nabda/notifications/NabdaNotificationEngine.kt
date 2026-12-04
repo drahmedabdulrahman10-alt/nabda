@@ -85,6 +85,7 @@ object NabdaNotificationEngine {
     private const val EXTRA_NOTIFICATION_ID = "extra_notification_id"
     private const val SNOOZE_MINUTES = 15
     private const val REQUEST_SNOOZE_BASE = 5_000_000
+    private const val REQUEST_SNOOZE_PICKER_BASE = 6_000_000
 
     private const val EXTRA_TASK_ID = "extra_task_id"
     private const val EXTRA_SLOT = "extra_slot"
@@ -245,6 +246,11 @@ object NabdaNotificationEngine {
                     .firstOrNull { it.id == taskId && !it.isCompleted && it.reminderMinuteOfDay != null }
                     ?: return
                 val id = taskRequestCode(context, task.id)
+                val snoozePickerIntent = Intent(context, SnoozeActivity::class.java).apply {
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                    putExtra(SnoozeActivity.EXTRA_TASK_ID, task.id)
+                    putExtra(SnoozeActivity.EXTRA_NOTIFICATION_ID, id)
+                }
                 postNotification(
                     context,
                     NabdaChannels.Kind.TASKS,
@@ -253,7 +259,13 @@ object NabdaNotificationEngine {
                     "حان وقت «${task.title}».",
                     listOf(
                         buttonAction(context, ACTION_TASK_DONE, id, task.id, "✓ تم"),
-                        buttonAction(context, ACTION_TASK_SNOOZE, id, task.id, "أجّل $SNOOZE_MINUTES د")
+                        buttonAction(context, ACTION_TASK_SNOOZE, id, task.id, "أجّل $SNOOZE_MINUTES د"),
+                        activityAction(
+                            context,
+                            REQUEST_SNOOZE_PICKER_BASE + (id - REQUEST_TASK_BASE),
+                            "أجّل…",
+                            snoozePickerIntent
+                        )
                     )
                 )
             }
@@ -694,10 +706,10 @@ object NabdaNotificationEngine {
         val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
         when (action) {
             ACTION_TASK_DONE -> repository.toggleTaskCompleted(taskId, true)
-            ACTION_TASK_SNOOZE -> setAlarm(
+            ACTION_TASK_SNOOZE -> snoozeTask(
                 context,
-                System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L,
-                taskPendingIntent(context, taskSnoozeRequestCode(context, taskId), taskId)
+                taskId,
+                System.currentTimeMillis() + SNOOZE_MINUTES * 60_000L
             )
             ACTION_FIXED_DONE -> {
                 val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
@@ -722,6 +734,15 @@ object NabdaNotificationEngine {
         }
         androidx.core.app.NotificationManagerCompat.from(context)
             .cancel(intent.getIntExtra(EXTRA_NOTIFICATION_ID, 0))
+    }
+
+    /** Schedules a one-shot snooze alarm for [taskId] at [triggerAt]. */
+    internal fun snoozeTask(context: Context, taskId: String, triggerAt: Long) {
+        setAlarm(
+            context,
+            triggerAt,
+            taskPendingIntent(context, taskSnoozeRequestCode(context, taskId), taskId)
+        )
     }
 
     private fun taskRequestCode(context: Context, taskId: String): Int =

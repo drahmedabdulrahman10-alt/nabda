@@ -51,6 +51,13 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".notifications.SnoozeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.Nabda.Translucent" />
+
         <receiver
             android:name=".widget.TodayWidgetProvider"
             android:exported="false">

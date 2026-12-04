@@ -2,6 +2,7 @@ package io.github.drahmedabdulrahman10_alt.nabda
 
 import android.app.Application
 import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupManager
+import io.github.drahmedabdulrahman10_alt.nabda.data.AutoCarry
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
@@ -16,6 +17,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -86,9 +88,22 @@ class NabdaApplication : Application() {
                 TodayWidgetProvider.update(this@NabdaApplication)
             }
         }
-        // A due automatic backup runs a little after start-up so it never slows the first screen.
+        // Keep the midnight alarm armed whenever auto-carry is on, even without a placed widget.
+        scope.launch {
+            repository.observeUserSettings()
+                .map { it?.autoCarryUnfinished == true }
+                .distinctUntilChanged()
+                .collect { enabled ->
+                    if (enabled) TodayWidgetProvider.scheduleMidnight(this@NabdaApplication)
+                }
+        }
+        // Auto-carry and due automatic backup run a little after start-up so they never slow the first screen.
         scope.launch {
             delay(5_000)
+            AutoCarry.run(this@NabdaApplication)
+            if (repository.observeUserSettings().first()?.autoCarryUnfinished == true) {
+                TodayWidgetProvider.scheduleMidnight(this@NabdaApplication)
+            }
             BackupManager.armSchedule(this@NabdaApplication)
             BackupManager.runIfDue(this@NabdaApplication)
         }

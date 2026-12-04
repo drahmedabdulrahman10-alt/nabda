@@ -131,6 +131,24 @@ internal fun AppearanceSection(
             onCheckedChange = { onChange(draft.copy(foldDoneTasks = it)) }
         )
     }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("ترحيل تلقائي لبكرة")
+            Text(
+                text = "المهام اللي ما خلصتش تنتقل لليوم الجديد لوحدها بعد 12 بالليل",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = draft.autoCarryUnfinished,
+            onCheckedChange = { onChange(draft.copy(autoCarryUnfinished = it)) }
+        )
+    }
 }
 
 @Composable

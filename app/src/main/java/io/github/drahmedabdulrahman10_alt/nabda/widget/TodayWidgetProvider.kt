@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda.widget
 
 import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupManager
+import io.github.drahmedabdulrahman10_alt.nabda.data.AutoCarry
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import java.util.Calendar
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
@@ -54,8 +55,11 @@ class TodayWidgetProvider : AppWidgetProvider() {
         if (intent.action == ACTION_MIDNIGHT) {
             val appContext = context.applicationContext
             runAsync {
-                // update() only re-arms this alarm while a widget is placed; automatic backups need it too.
-                if (BackupManager.isAutoOn(appContext)) scheduleMidnight(appContext)
+                val autoCarryOn = RepositoryModule.provideNabdaRepository(appContext)
+                    .observeUserSettings().first()?.autoCarryUnfinished == true
+                // update() only re-arms this alarm while a widget is placed; backups and auto-carry need it too.
+                if (BackupManager.isAutoOn(appContext) || autoCarryOn) scheduleMidnight(appContext)
+                AutoCarry.run(appContext)
                 update(appContext)
                 NabdaNotificationEngine.rescheduleAll(appContext)
                 BackupManager.runIfDue(appContext)
