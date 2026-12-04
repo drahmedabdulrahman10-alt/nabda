@@ -64,6 +64,7 @@ class SettingsJsonTest {
             salawatStartMinute = 9 * 60,
             salawatEndMinute = 21 * 60,
             loudSalawat = false,
+            salawatAudibleOnSilent = false,
             morningAzkarEnabled = true,
             eveningAzkarEnabled = true,
             morningAzkarAfterFajrMinutes = 25,
@@ -113,6 +114,7 @@ class SettingsJsonTest {
         assertEquals(8 * 60, loaded.salawatStartMinute)
         assertEquals(22 * 60, loaded.salawatEndMinute)
         assertEquals(true, loaded.loudSalawat)
+        assertEquals(true, loaded.salawatAudibleOnSilent)
         assertEquals(false, loaded.morningAzkarEnabled)
         assertEquals(false, loaded.eveningAzkarEnabled)
         assertEquals(20, loaded.morningAzkarAfterFajrMinutes)

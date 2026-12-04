@@ -114,7 +114,7 @@ internal fun NotificationSoundsCard(draft: UserSettings, onChange: (UserSettings
             withContext(Dispatchers.IO) {
                 // Sync first so a sound or loud toggle changed moments ago is applied to the channel.
                 NabdaChannels.syncFromSettings(context, currentDraft)
-                NabdaChannels.sendTest(context, kind)
+                NabdaChannels.sendTest(context, kind, currentDraft)
             }
             notifier.show("اتبعت إشعار تجربة")
         }

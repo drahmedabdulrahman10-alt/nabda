@@ -227,6 +227,7 @@ object SettingsJson {
         put("salawatStartMinute", s.salawatStartMinute.coerceIn(0, 1439))
         put("salawatEndMinute", s.salawatEndMinute.coerceIn(0, 1439))
         put("loudSalawat", s.loudSalawat)
+        put("salawatAudibleOnSilent", s.salawatAudibleOnSilent)
         put("morningAzkarEnabled", s.morningAzkarEnabled)
         put("eveningAzkarEnabled", s.eveningAzkarEnabled)
         put("morningAzkarAfterFajrMinutes", s.morningAzkarAfterFajrMinutes.coerceIn(0, 180))
@@ -325,6 +326,7 @@ object SettingsJson {
             salawatStartMinute = o.optInt("salawatStartMinute", d.salawatStartMinute).coerceIn(0, 1439),
             salawatEndMinute = o.optInt("salawatEndMinute", d.salawatEndMinute).coerceIn(0, 1439),
             loudSalawat = o.optBoolean("loudSalawat", d.loudSalawat),
+            salawatAudibleOnSilent = o.optBoolean("salawatAudibleOnSilent", d.salawatAudibleOnSilent),
             morningAzkarEnabled = o.optBoolean("morningAzkarEnabled", d.morningAzkarEnabled),
             eveningAzkarEnabled = o.optBoolean("eveningAzkarEnabled", d.eveningAzkarEnabled),
             morningAzkarAfterFajrMinutes = o.optInt("morningAzkarAfterFajrMinutes", d.morningAzkarAfterFajrMinutes).coerceIn(0, 180),

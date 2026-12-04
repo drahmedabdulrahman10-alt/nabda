@@ -181,6 +181,7 @@ data class UserSettings(
     val salawatStartMinute: Int = 8 * 60,
     val salawatEndMinute: Int = 22 * 60,
     val loudSalawat: Boolean = true,
+    val salawatAudibleOnSilent: Boolean = true,
     val morningAzkarEnabled: Boolean = false,
     val eveningAzkarEnabled: Boolean = false,
     val morningAzkarAfterFajrMinutes: Int = 20,

@@ -487,6 +487,27 @@ private fun SalawatSubSection(
                 label = "يرن كالمنبّه",
                 onChange = { onChange(draft.copy(loudSalawat = it)) }
             )
+
+            if (draft.loudSalawat) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("يُسمع حتى في الصامت", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            text = "بيشتغل على صوت المنبّه، ومش هيشتغل لو «عدم الإزعاج» قافل المنبهات",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = draft.salawatAudibleOnSilent,
+                        onCheckedChange = { onChange(draft.copy(salawatAudibleOnSilent = it)) }
+                    )
+                }
+            }
         }
     }
 

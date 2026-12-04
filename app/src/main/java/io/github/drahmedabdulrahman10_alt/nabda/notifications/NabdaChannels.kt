@@ -248,12 +248,22 @@ object NabdaChannels {
     }
 
     /** Posts a short test notification on [kind]'s channel so the user hears its real sound and stream. */
-    fun sendTest(context: Context, kind: Kind) {
-        notify(context, TEST_ID_BASE + kind.ordinal, kind) { channelId ->
+    fun sendTest(context: Context, kind: Kind, settings: UserSettings? = null) {
+        val notificationId = TEST_ID_BASE + kind.ordinal
+        val title = "تجربة: ${kind.nameAr}"
+        val body = "كده هيبان ويرن إشعار «${kind.nameAr}»."
+        if (kind == Kind.SALAWAT &&
+            settings != null &&
+            SalawatPlayerService.shouldUsePlayer(settings) &&
+            SalawatPlayerService.tryStart(context, notificationId, title, body)
+        ) {
+            return
+        }
+        notify(context, notificationId, kind) { channelId ->
             NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("تجربة: ${kind.nameAr}")
-                .setContentText("كده هيبان ويرن إشعار «${kind.nameAr}».")
+                .setContentTitle(title)
+                .setContentText(body)
                 .setAutoCancel(true)
                 .setTimeoutAfter(60_000)
                 .setPriority(if (kind.high) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)

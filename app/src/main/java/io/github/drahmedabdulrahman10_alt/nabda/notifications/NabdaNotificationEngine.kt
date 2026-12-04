@@ -328,12 +328,21 @@ object NabdaNotificationEngine {
                 if (triggerAt > 0L) prefs.edit().putLong("fired_trigger_salawat", triggerAt).apply()
                 val settings = repository.observeUserSettings().first() ?: UserSettings()
                 if (!settings.salawatEnabled) return
+                val title = SalawatPlayerService.DEFAULT_TITLE
+                val body = SalawatPlayerService.DEFAULT_BODY
+                if (SalawatPlayerService.shouldUsePlayer(settings)) {
+                    if (!hasNotificationPermission(context)) return
+                    NabdaChannels.syncFromSettings(context, settings)
+                    if (SalawatPlayerService.tryStart(context, REQUEST_SALAWAT, title, body)) {
+                        return
+                    }
+                }
                 postNotification(
                     context = context,
                     kind = NabdaChannels.Kind.SALAWAT,
                     notificationId = REQUEST_SALAWAT,
-                    title = "الصلاة على النبي ﷺ",
-                    body = "اللهم صلِّ وسلم على نبينا محمد",
+                    title = title,
+                    body = body,
                     timeoutAfterMs = 60_000L,
                     onlyAlertOnce = true
                 )
