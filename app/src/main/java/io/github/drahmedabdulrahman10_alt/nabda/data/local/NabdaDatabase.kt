@@ -182,6 +182,8 @@ object SettingsJson {
         put("useRandomTimeForContacts", s.useRandomTimeForContacts)
         put("rotateContactsDaily", s.rotateContactsDaily)
         put("foldDoneTasks", s.foldDoneTasks)
+        put("hapticFeedback", s.hapticFeedback)
+        put("weeklySummaryEnabled", s.weeklySummaryEnabled)
         put("autoCarryUnfinished", s.autoCarryUnfinished)
         put("contactNotificationHour", s.contactNotificationHour.coerceIn(0, 23))
         put("contactNotificationMinute", s.contactNotificationMinute.coerceIn(0, 59))
@@ -269,6 +271,8 @@ object SettingsJson {
             useRandomTimeForContacts = o.optBoolean("useRandomTimeForContacts", d.useRandomTimeForContacts),
             rotateContactsDaily = o.optBoolean("rotateContactsDaily", d.rotateContactsDaily),
             foldDoneTasks = o.optBoolean("foldDoneTasks", d.foldDoneTasks),
+            hapticFeedback = o.optBoolean("hapticFeedback", d.hapticFeedback),
+            weeklySummaryEnabled = o.optBoolean("weeklySummaryEnabled", d.weeklySummaryEnabled),
             autoCarryUnfinished = o.optBoolean("autoCarryUnfinished", d.autoCarryUnfinished),
             contactNotificationHour = o.optInt("contactNotificationHour", d.contactNotificationHour),
             contactNotificationMinute = o.optInt("contactNotificationMinute", d.contactNotificationMinute),

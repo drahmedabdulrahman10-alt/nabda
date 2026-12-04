@@ -30,6 +30,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarNav
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
+import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.time.LocalDate
 import java.time.ZoneId
@@ -57,6 +58,7 @@ object NabdaNotificationEngine {
     const val ACTION_PRAYER_REMINDER = "$PREFIX.ACTION_PRAYER_REMINDER"
     const val ACTION_SALAWAT_REMINDER = "$PREFIX.ACTION_SALAWAT_REMINDER"
     const val ACTION_AZKAR_REMINDER = "$PREFIX.ACTION_AZKAR_REMINDER"
+    const val ACTION_WEEKLY_SUMMARY = "$PREFIX.ACTION_WEEKLY_SUMMARY"
 
     val reminderActions = setOf(
         ACTION_DAILY_QUOTE,
@@ -66,7 +68,8 @@ object NabdaNotificationEngine {
         ACTION_TASK_REMINDER,
         ACTION_PRAYER_REMINDER,
         ACTION_SALAWAT_REMINDER,
-        ACTION_AZKAR_REMINDER
+        ACTION_AZKAR_REMINDER,
+        ACTION_WEEKLY_SUMMARY
     )
 
     // Buttons on the notifications themselves (handled without opening the app).
@@ -100,6 +103,7 @@ object NabdaNotificationEngine {
     const val REQUEST_QUOTE = 1001
     const val REQUEST_CONTACT = 1002
     const val REQUEST_HABIT_CHECK = 1003
+    const val REQUEST_WEEKLY_SUMMARY = 1004
     private const val REQUEST_PRAYER_BASE = 1100
     const val REQUEST_SALAWAT = 1110
     const val REQUEST_AZKAR_MORNING = 1120
@@ -372,6 +376,26 @@ object NabdaNotificationEngine {
                     openAzkar = azkarType
                 )
             }
+            ACTION_WEEKLY_SUMMARY -> {
+                val triggerAt = intent.getLongExtra(EXTRA_TRIGGER_AT, 0L)
+                if (triggerAt > 0L) prefs.edit().putLong("fired_trigger_weekly_summary", triggerAt).apply()
+                val settings = repository.observeUserSettings().first() ?: UserSettings()
+                if (!settings.weeklySummaryEnabled) return
+                val summary = computeWeeklySummary(
+                    tasks = repository.observeTasks().first(),
+                    fixedTasks = repository.observeFixedTasks().first(),
+                    fixedCompletions = repository.observeFixedTaskCompletions().first(),
+                    focusMinutesPerSession = FocusTimer.settings(context).focusMinutes,
+                    now = Date()
+                )
+                postNotification(
+                    context = context,
+                    kind = NabdaChannels.Kind.QUOTES,
+                    notificationId = REQUEST_WEEKLY_SUMMARY,
+                    title = "ملخص أسبوعك",
+                    body = summary.formatBody()
+                )
+            }
         }
     }
 
@@ -549,6 +573,7 @@ object NabdaNotificationEngine {
 
         reschedulePrayersAndAzkar(context, settings, prefs, alarmManager, now)
         rescheduleSalawat(context, settings, prefs, alarmManager, now)
+        rescheduleWeeklySummary(context, settings, prefs, alarmManager, now)
         PrayerStatusNotification.refresh(context, settings)
         lastInputs = inputsOf(settings, fixedTasks, allTasks)
         lastRunAt = SystemClock.elapsedRealtime()
@@ -667,6 +692,33 @@ object NabdaNotificationEngine {
         )
         setAlarm(context, triggerAt, salawatPendingIntent(context, triggerAt))
     }
+
+    private fun rescheduleWeeklySummary(
+        context: Context,
+        settings: UserSettings,
+        prefs: android.content.SharedPreferences,
+        alarmManager: AlarmManager?,
+        now: Long
+    ) {
+        if (!settings.weeklySummaryEnabled) {
+            alarmManager?.cancel(weeklySummaryPendingIntent(context, null))
+            return
+        }
+        val lastFired = prefs.getLong("fired_trigger_weekly_summary", 0L)
+        val triggerAt = nextWeeklySummaryTriggerMillis(nowMillis = now, lastFiredTriggerAt = lastFired)
+        setAlarm(context, triggerAt, weeklySummaryPendingIntent(context, triggerAt))
+    }
+
+    private fun weeklySummaryPendingIntent(context: Context, triggerAt: Long?): PendingIntent =
+        PendingIntent.getBroadcast(
+            context,
+            REQUEST_WEEKLY_SUMMARY,
+            Intent(context, NabdaNotificationReceiver::class.java).apply {
+                action = ACTION_WEEKLY_SUMMARY
+                if (triggerAt != null) putExtra(EXTRA_TRIGGER_AT, triggerAt)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
 
     private fun prayerPendingIntent(context: Context, prayer: Prayer, triggerAt: Long?): PendingIntent =
         PendingIntent.getBroadcast(

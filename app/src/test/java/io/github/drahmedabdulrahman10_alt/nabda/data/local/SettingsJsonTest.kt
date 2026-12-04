@@ -23,6 +23,8 @@ class SettingsJsonTest {
             useRandomTimeForContacts = true,
             rotateContactsDaily = true,
             foldDoneTasks = true,
+            hapticFeedback = false,
+            weeklySummaryEnabled = false,
             autoCarryUnfinished = true,
             contactNotificationHour = 21,
             contactNotificationMinute = 15,
@@ -92,6 +94,8 @@ class SettingsJsonTest {
         assertEquals("DARK", loaded.themeMode)
         assertEquals(3, loaded.habitMissedDays)
         assertEquals(false, loaded.autoCarryUnfinished)
+        assertEquals(true, loaded.hapticFeedback)
+        assertEquals(true, loaded.weeklySummaryEnabled)
         assertEquals(defaults.whatsAppMessage, loaded.whatsAppMessage)
         assertEquals(null, loaded.prayerLat)
         assertEquals(null, loaded.prayerLon)

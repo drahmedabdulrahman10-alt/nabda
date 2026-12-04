@@ -230,6 +230,7 @@ fun TodayScreen(
                             }
                             viewModel.updateTask(task.id, task.title, next, task.reminderMinuteOfDay, task.reminderPrayer)
                         },
+                        hapticFeedback = data.hapticFeedback,
                         swipeEnabled = draggedTaskId == null,
                         modifier = if (isDragged) {
                             Modifier
@@ -321,7 +322,8 @@ fun TodayScreen(
             item(key = "daily_chips") {
                 DailyChips(
                     items = data.fixedTasks,
-                    onToggle = { viewModel.toggleFixedTask(it.fixedTask, it.isCompletedOnSelectedDay) }
+                    onToggle = { viewModel.toggleFixedTask(it.fixedTask, it.isCompletedOnSelectedDay) },
+                    hapticFeedback = data.hapticFeedback
                 )
             }
         }

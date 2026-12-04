@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +44,8 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,6 +56,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -93,8 +97,15 @@ internal fun AppearanceSection(
         "LIGHT" -> false
         else -> isSystemInDarkTheme()
     }
+    val availableThemes = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            AppTheme.entries
+        } else {
+            AppTheme.entries.filter { it != AppTheme.DYNAMIC }
+        }
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        AppTheme.entries.chunked(3).forEach { rowThemes ->
+        availableThemes.chunked(3).forEach { rowThemes ->
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.fillMaxWidth()
@@ -107,6 +118,9 @@ internal fun AppearanceSection(
                         onClick = { onImmediateChange(draft.copy(colorTheme = theme.name)) },
                         modifier = Modifier.weight(1f)
                     )
+                }
+                repeat(3 - rowThemes.size) {
+                    Spacer(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -147,6 +161,19 @@ internal fun AppearanceSection(
         Switch(
             checked = draft.autoCarryUnfinished,
             onCheckedChange = { onChange(draft.copy(autoCarryUnfinished = it)) }
+        )
+    }
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("اهتزاز خفيف عند إنجاز مهمة")
+        }
+        Switch(
+            checked = draft.hapticFeedback,
+            onCheckedChange = { onChange(draft.copy(hapticFeedback = it)) }
         )
     }
 }
@@ -541,7 +568,14 @@ private fun ThemeOption(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val colors = if (night) theme.dark else theme.light
+    val colors = when {
+        theme == AppTheme.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (night) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        night -> theme.dark
+        else -> theme.light
+    }
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier

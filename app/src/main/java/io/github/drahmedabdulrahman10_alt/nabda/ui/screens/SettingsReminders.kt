@@ -295,4 +295,33 @@ internal fun RemindersSection(
             }
         }
     }
+
+    HorizontalDivider()
+
+    // 4. Weekly summary
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionSubTitle("ملخص الأسبوع")
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "ملخص الأسبوع",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "كل خميس 9 بالليل: أنجزت كام، أطول سلسلة، ودقايق التركيز",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(
+                checked = draft.weeklySummaryEnabled,
+                onCheckedChange = { onChange(draft.copy(weeklySummaryEnabled = it)) }
+            )
+        }
+    }
 }

@@ -86,6 +86,8 @@ data class DailyScreenData(
     val totalCount: Int = 0,
     /** Done tasks fold under one line (a setting, off by default). */
     val foldDoneTasks: Boolean = false,
+    /** Light haptic when marking a task or daily habit done. */
+    val hapticFeedback: Boolean = true,
     val whatsAppMessage: String = DEFAULT_WHATSAPP_MESSAGE
 )
 
@@ -531,6 +533,7 @@ class DailyTasksViewModel(
             completedCount = completed,
             totalCount = total,
             foldDoneTasks = userSettings.foldDoneTasks,
+            hapticFeedback = userSettings.hapticFeedback,
             whatsAppMessage = userSettings.whatsAppMessage
         )
     }

@@ -84,7 +84,11 @@ fun FixedTasksScreen(
     var showAddDialog by remember { mutableStateOf(false) }
     var editingHabit by remember { mutableStateOf<FixedTask?>(null) }
 
-    val habits = (uiState as? UiState.Success)?.data?.allFixedTasks ?: emptyList()
+    val screenData = (uiState as? UiState.Success)?.data
+    val habits = screenData?.allFixedTasks ?: emptyList()
+    val streakById = remember(screenData?.fixedTasks) {
+        screenData?.fixedTasks?.associate { it.fixedTask.id to it.currentStreakDays }.orEmpty()
+    }
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -130,11 +134,26 @@ fun FixedTasksScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = habit.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = habit.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                val streak = streakById[habit.id] ?: 0
+                                if (streak >= 2) {
+                                    Text(
+                                        text = "🔥 $streak",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.secondary
+                                    )
+                                }
+                            }
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = repeatLabel(habit),

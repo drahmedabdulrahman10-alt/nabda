@@ -1,14 +1,18 @@
 package io.github.drahmedabdulrahman10_alt.nabda.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 
@@ -135,7 +139,8 @@ enum class AppTheme(val titleAr: String, val light: ColorScheme, val dark: Color
         "حديقة",
         scheme(false, 0xFFF2F0EC, 0xFFFFFFFF, 0xFF1F2A22, 0xFF5E6A61, 0xFF5C7F67, 0xFFFFFFFF, 0xFFF6DDDD, 0xFF6B3A3A, 0xFFE0DDD6),
         scheme(true, 0xFF161B17, 0xFF1F2620, 0xFFE9EEE8, 0xFFA4AFA6, 0xFF9CC3A6, 0xFF17301E, 0xFF3E2F30, 0xFFF6DDDD, 0xFF2F3B31)
-    );
+    ),
+    DYNAMIC("ألوان الخلفية", NabdaLight, NabdaDark);
 
     companion object {
         fun fromId(id: String?): AppTheme = entries.firstOrNull { it.name.equals(id, ignoreCase = true) } ?: NABDA
@@ -148,7 +153,14 @@ fun NabdaTheme(
     appTheme: AppTheme = AppTheme.NABDA,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) appTheme.dark else appTheme.light
+    val colorScheme = when {
+        appTheme == AppTheme.DYNAMIC && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> appTheme.dark
+        else -> appTheme.light
+    }
 
     // Force Right-to-Left (RTL) layout direction for complete Arabic localization
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {

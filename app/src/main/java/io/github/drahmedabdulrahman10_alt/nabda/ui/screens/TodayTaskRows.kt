@@ -2,6 +2,8 @@ package io.github.drahmedabdulrahman10_alt.nabda.ui.screens
 
 import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import io.github.drahmedabdulrahman10_alt.nabda.util.reminderPrayerLabel
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -50,6 +52,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -72,9 +77,16 @@ internal fun TaskRow(
     onPostpone: () -> Unit,
     onCyclePriority: () -> Unit,
     modifier: Modifier = Modifier,
+    hapticFeedback: Boolean = true,
     swipeEnabled: Boolean = true,
     dragModifier: Modifier = Modifier
 ) {
+    val haptic = LocalHapticFeedback.current
+    val checkScale by animateFloatAsState(
+        targetValue = if (task.isCompleted) 1f else 0.6f,
+        animationSpec = spring(dampingRatio = 0.30f, stiffness = 600f),
+        label = "task_check_pop"
+    )
     // The swipe state keeps its first callback, so read the latest actions (and task) through these.
     val currentDelete by rememberUpdatedState(onDelete)
     val currentPostpone by rememberUpdatedState(onPostpone)
@@ -138,12 +150,23 @@ internal fun TaskRow(
                     .heightIn(min = 52.dp)
                     .padding(end = 14.dp)
             ) {
-                IconButton(onClick = onToggle) {
+                IconButton(
+                    onClick = {
+                        if (!task.isCompleted && hapticFeedback) {
+                            haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        }
+                        onToggle()
+                    }
+                ) {
                     if (task.isCompleted) {
                         Box(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier
                                 .size(24.dp)
+                                .graphicsLayer {
+                                    scaleX = checkScale
+                                    scaleY = checkScale
+                                }
                                 .background(MaterialTheme.colorScheme.primary, CircleShape)
                         ) {
                             Icon(
@@ -231,7 +254,11 @@ internal fun TaskRow(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DailyChips(items: List<FixedTaskStatusUi>, onToggle: (FixedTaskStatusUi) -> Unit) {
+internal fun DailyChips(
+    items: List<FixedTaskStatusUi>,
+    onToggle: (FixedTaskStatusUi) -> Unit,
+    hapticFeedback: Boolean = true
+) {
     if (items.isEmpty()) {
         Text(
             text = "أضف ما تكرره كل يوم (تمرين، قراءة، وِرد) من «إدارة».",
@@ -240,14 +267,29 @@ internal fun DailyChips(items: List<FixedTaskStatusUi>, onToggle: (FixedTaskStat
         )
         return
     }
+    val haptic = LocalHapticFeedback.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (item in items) {
             key(item.fixedTask.id) {
                 // «أذكار الصباح» / «أذكار المساء» not done yet: ▶ opens the azkar to read and count.
                 val azkar = if (item.isCompletedOnSelectedDay) null else AzkarKind.forTaskTitle(item.fixedTask.title)
+                val checkScale by animateFloatAsState(
+                    targetValue = if (item.isCompletedOnSelectedDay) 1f else 0.6f,
+                    animationSpec = spring(dampingRatio = 0.30f, stiffness = 600f),
+                    label = "daily_chip_check_pop"
+                )
                 FilterChip(
                     selected = item.isCompletedOnSelectedDay,
-                    onClick = { if (azkar != null) AzkarNav.open(azkar.tab()) else onToggle(item) },
+                    onClick = {
+                        if (azkar != null) {
+                            AzkarNav.open(azkar.tab())
+                        } else {
+                            if (!item.isCompletedOnSelectedDay && hapticFeedback) {
+                                haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                            }
+                            onToggle(item)
+                        }
+                    },
                     label = { Text(item.fixedTask.title) },
                     leadingIcon = if (azkar != null) {
                         {
@@ -263,16 +305,21 @@ internal fun DailyChips(items: List<FixedTaskStatusUi>, onToggle: (FixedTaskStat
                             Icon(
                                 Icons.Default.Check,
                                 contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize)
+                                modifier = Modifier
+                                    .size(FilterChipDefaults.IconSize)
+                                    .graphicsLayer {
+                                        scaleX = checkScale
+                                        scaleY = checkScale
+                                    }
                             )
                         }
                     } else {
                         null
                     },
-                    trailingIcon = if (item.currentStreakDays > 1) {
+                    trailingIcon = if (item.currentStreakDays >= 2) {
                         {
                             Text(
-                                text = item.currentStreakDays.toString(),
+                                text = "🔥 ${item.currentStreakDays}",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.secondary

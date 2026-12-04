@@ -178,7 +178,8 @@ fun SettingsScreen(
                 item {
                     val anyReminderOn = draft.quoteNotificationsEnabled ||
                         draft.contactNotificationsEnabled ||
-                        draft.habitAlertsEnabled
+                        draft.habitAlertsEnabled ||
+                        draft.weeklySummaryEnabled
                     SettingsAccordionCard(
                         title = "التذكيرات",
                         summary = remindersSummary(draft),
@@ -189,7 +190,8 @@ fun SettingsScreen(
                             draft = draft.copy(
                                 quoteNotificationsEnabled = enabled,
                                 contactNotificationsEnabled = enabled,
-                                habitAlertsEnabled = enabled
+                                habitAlertsEnabled = enabled,
+                                weeklySummaryEnabled = enabled
                             )
                         }
                     ) {
@@ -418,6 +420,9 @@ private fun remindersSummary(s: UserSettings): String {
         if (s.habitAlertsEnabled) {
             add("الانقطاع")
         }
+        if (s.weeklySummaryEnabled) {
+            add("ملخص الأسبوع")
+        }
     }
     return if (parts.isEmpty()) "متوقفة" else parts.joinToString(" · ")
 }
@@ -431,8 +436,9 @@ private fun appearanceSummary(s: UserSettings): String {
         "DARK" -> "ليل"
         else -> "تلقائي"
     }
-    val colorLabel = AppTheme.fromId(s.colorTheme).titleAr
-    return "$modeLabel · ألوان $colorLabel"
+    val theme = AppTheme.fromId(s.colorTheme)
+    val colorPart = if (theme == AppTheme.DYNAMIC) theme.titleAr else "ألوان ${theme.titleAr}"
+    return "$modeLabel · $colorPart"
 }
 
 private fun aiSummary(s: UserSettings): String {
