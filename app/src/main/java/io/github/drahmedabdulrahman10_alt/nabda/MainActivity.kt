@@ -107,6 +107,10 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.WeeksDashboardViewM
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import io.github.drahmedabdulrahman10_alt.nabda.widget.TodayWidgetProvider
 import java.util.Date
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 
@@ -137,9 +141,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        FocusTimer.load(this)
         if (savedInstanceState == null && intent?.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
-        if (savedInstanceState == null && intent?.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false) == true) FocusTimer.openScreen(null)
+        val openFocus = savedInstanceState == null && intent?.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false) == true
+        // The saved focus session is read off the main thread; open its screen once it is in.
+        lifecycleScope.launch {
+            withContext(Dispatchers.IO) { FocusTimer.load(applicationContext) }
+            if (openFocus) FocusTimer.openScreen(null)
+        }
         setContent { NabdaApp(quickAddRequest) }
     }
 

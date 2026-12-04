@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** What the calendar shows: each day's tasks (ordered like Today) and each week's reflection. */
 data class WeeksDashboardData(
@@ -112,13 +113,12 @@ class WeeksDashboardViewModel(
         rawJson: String,
         onSuccess: (ScheduleImportSummary) -> Unit = {}
     ) {
-        val parseResult = BulkScheduleJsonImporter.parseScheduleJson(rawJson)
-        val parsedDays = parseResult.getOrElse { err ->
-            _importError.value = err.localizedMessage ?: "النص المنسوخ غير صالح."
-            return
-        }
-
         viewModelScope.launch {
+            val parseResult = withContext(Dispatchers.Default) { BulkScheduleJsonImporter.parseScheduleJson(rawJson) }
+            val parsedDays = parseResult.getOrElse { err ->
+                _importError.value = err.localizedMessage ?: "النص المنسوخ غير صالح."
+                return@launch
+            }
             _isImportingSchedule.value = true
             _importError.value = null
             try {

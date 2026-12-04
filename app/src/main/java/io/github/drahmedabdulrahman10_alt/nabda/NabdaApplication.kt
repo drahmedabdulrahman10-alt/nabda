@@ -25,7 +25,11 @@ class NabdaApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        FocusTimer.load(this)
+        // Read the focus session and warm up the prefs the first screen reads, off the main thread.
+        scope.launch(Dispatchers.IO) {
+            getSharedPreferences("nabda_prefs", MODE_PRIVATE)
+            FocusTimer.load(this@NabdaApplication)
+        }
         // Keep reminder alarms and the home-screen widget in step with the data: whenever the settings,
         // the daily tasks or the tasks change (and once at every start), set the alarms again and
         // redraw the widget.

@@ -80,9 +80,12 @@ object FocusTimer {
         screenOpen.value = true
     }
 
+    @Volatile
     private var loaded = false
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
+    /** Reads the saved session; slow on first use (a prefs file), so call it off the main thread. */
+    @Synchronized
     fun load(context: Context) {
         if (loaded) return
         loaded = true
@@ -224,7 +227,10 @@ object FocusTimer {
             remainingMillis = 0L, phaseMillis = millis))
     }
 
+    @Synchronized
     private fun set(context: Context, s: FocusState?) {
+        // A change made before the saved session was read wins over it.
+        loaded = true
         _state.value = s
         val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
         if (s == null) {
