@@ -8,6 +8,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
+import io.github.drahmedabdulrahman10_alt.nabda.widget.PrayerWidgetProvider
 import io.github.drahmedabdulrahman10_alt.nabda.widget.TodayWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -87,6 +88,16 @@ class NabdaApplication : Application() {
                 delay(500)
                 TodayWidgetProvider.update(this@NabdaApplication)
             }
+        }
+        // The prayer widget depends only on the location, calculation method and Asr madhab.
+        scope.launch {
+            repository.observeUserSettings()
+                .map { s -> listOf(s?.prayerLat, s?.prayerLon, s?.prayerMethod, s?.asrMadhab) }
+                .distinctUntilChanged()
+                .collectLatest {
+                    delay(500)
+                    PrayerWidgetProvider.update(this@NabdaApplication)
+                }
         }
         // Keep the midnight alarm armed whenever auto-carry is on, even without a placed widget.
         scope.launch {

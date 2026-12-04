@@ -3,6 +3,7 @@ package io.github.drahmedabdulrahman10_alt.nabda.notifications
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.drahmedabdulrahman10_alt.nabda.widget.PrayerWidgetProvider
 import io.github.drahmedabdulrahman10_alt.nabda.widget.TodayWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -36,8 +37,11 @@ class NabdaNotificationReceiver : BroadcastReceiver() {
                     return@launch
                 }
                 NabdaNotificationEngine.rescheduleAll(appContext)
-                // After a boot or a clock / time zone change, "today" on the widget may have moved.
-                if (action !in NabdaNotificationEngine.reminderActions) TodayWidgetProvider.update(appContext)
+                // After a boot or a clock / time zone change, "today" and the next prayer on the widgets may have moved.
+                if (action !in NabdaNotificationEngine.reminderActions) {
+                    TodayWidgetProvider.update(appContext)
+                    PrayerWidgetProvider.update(appContext)
+                }
             } catch (e: Exception) {
                 android.util.Log.w("NabdaReminders", "Failed handling $action", e)
             } finally {

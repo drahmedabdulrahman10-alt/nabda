@@ -182,14 +182,20 @@ class MainActivity : ComponentActivity() {
         else focusPickRequest++
     }
 
-    /** The azkar notification opens its azkar. */
+    /** The azkar notification opens its azkar; the prayer widget opens the azkar for the current hour. */
     private fun openAzkarFrom(intent: Intent?) {
+        if (intent?.action == ACTION_AZKAR_NOW) {
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            AzkarNav.open(AzkarKind.forHour(hour).tab())
+            return
+        }
         AzkarKind.fromId(intent?.getStringExtra(AzkarNav.EXTRA_OPEN_AZKAR))?.let { AzkarNav.open(it.tab()) }
     }
 
     companion object {
         const val ACTION_START_FOCUS = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_START_FOCUS"
         const val ACTION_TOMORROW = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_TOMORROW"
+        const val ACTION_AZKAR_NOW = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_AZKAR_NOW"
     }
 }
 
