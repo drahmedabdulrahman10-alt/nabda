@@ -8,6 +8,7 @@ import java.io.OutputStreamWriter
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -44,6 +45,16 @@ class AiTaskAssistantService {
         private val HIGH_WORDS =listOf("ضروري", "عاجل", "مهم", "مهمة جدا", "مستعجل")
         private val LOW_WORDS = listOf("لاحقا", "لاحقًا", "بعدين", "وقت الفراغ", "مش مستعجل", "غير مستعجل")
 
+        /** Returns true when the currently selected AI provider has a non-blank API key. */
+        fun hasApiKey(settings: UserSettings): Boolean {
+            val key = if (settings.normalizedProvider() == PROVIDER_OPENROUTER) {
+                settings.openRouterApiKey
+            } else {
+                settings.geminiApiKey
+            }
+            return key.isNotBlank()
+        }
+
         /**
          * Splits a pasted or dictated list into tasks on the phone, without any AI service: one task
          * per line, bullet, comma or semicolon, with «ضروري / عاجل» marking it «مهمة» and
@@ -63,6 +74,46 @@ class AiTaskAssistantService {
                     }
                     ParsedTaskDto(title.take(300), priority)
                 }
+    }
+
+    /**
+     * Calls the configured AI provider (Gemini or OpenRouter) with [systemPrompt] and [userText],
+     * stripping Markdown JSON fences before returning the response text.
+     */
+    suspend fun completeJson(
+        settings: UserSettings,
+        systemPrompt: String,
+        userText: String
+    ): Result<String> = withContext(Dispatchers.IO) {
+        val provider = settings.normalizedProvider()
+        val apiKey = if (provider == PROVIDER_OPENROUTER) {
+            settings.openRouterApiKey.trim()
+        } else {
+            settings.geminiApiKey.trim()
+        }
+
+        if (apiKey.isEmpty()) {
+            return@withContext Result.failure(
+                IllegalStateException("محتاج مفتاح Gemini أو OpenRouter من الإعدادات")
+            )
+        }
+
+        val model = settings.aiModelName.trim().ifBlank {
+            if (provider == PROVIDER_OPENROUTER) DEFAULT_OPENROUTER_MODEL else DEFAULT_GEMINI_MODEL
+        }
+
+        try {
+            val rawResponseText = if (provider == PROVIDER_OPENROUTER) {
+                callOpenRouter(apiKey, model, systemPrompt, userText)
+            } else {
+                callGemini(apiKey, model, systemPrompt, userText)
+            }
+            Result.success(rawResponseText.replace(JSON_FENCE, "").trim())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(IllegalStateException(friendlyError(e), e))
+        }
     }
 
     /**

@@ -392,6 +392,27 @@ internal fun AiSection(
             Text("اختبار الاتصال بالذكاء الاصطناعي")
         }
     }
+
+    HorizontalDivider()
+
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text("مساعد الأسبوع")
+            Text(
+                text = "يقترح خطة الأسبوع الجاي ويقسّم الهدف لخطوات. ما بيطبّقش حاجة غير لما تضغط «طبّق»",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Switch(
+            checked = draft.weekAssistantEnabled,
+            onCheckedChange = { onChange(draft.copy(weekAssistantEnabled = it)) },
+            modifier = Modifier.testTag("week_assistant_enabled_switch")
+        )
+    }
 }
 
 @Composable

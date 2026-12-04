@@ -7,10 +7,12 @@ import androidx.lifecycle.viewModelScope
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Goal
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.GoalMilestone
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.GoalTimeframe
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Date
+import java.util.UUID
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -29,7 +32,8 @@ data class GoalsScreenData(
     val thisWeekId: String = "",
     val totalCount: Int = 0,
     val completedCount: Int = 0,
-    val averageProgress: Int = 0
+    val averageProgress: Int = 0,
+    val userSettings: UserSettings = UserSettings()
 )
 
 class GoalsViewModel(
@@ -55,8 +59,9 @@ class GoalsViewModel(
     val uiState: StateFlow<UiState<GoalsScreenData>> = reload.flatMapLatest {
         combine(
             repository.observeGoals(),
-            repository.observeTasks()
-        ) { goals, tasks ->
+            repository.observeTasks(),
+            repository.observeUserSettings()
+        ) { goals, tasks, settings ->
                 val stepDates = tasks
                     .filter { !it.isCompleted && it.goalId != null && it.milestoneId != null }
                     .mapNotNull { t -> ArabicCalendarUtils.dateFromDayId(t.dayId)?.let { "${t.goalId}/${t.milestoneId}" to it } }
@@ -75,7 +80,8 @@ class GoalsViewModel(
                         thisWeekId = currentWeekId(),
                         totalCount = total,
                         completedCount = completed,
-                        averageProgress = avg
+                        averageProgress = avg,
+                        userSettings = settings ?: UserSettings()
                     )
                 ) as UiState<GoalsScreenData>
             }
@@ -153,6 +159,29 @@ class GoalsViewModel(
                 onFailure = { _message.value = "تعذّر إرسال الخطوة" }
             )
         }
+    }
+
+    /** Appends proposed steps as milestones on [goalId] and schedules each on its chosen day. */
+    suspend fun addAndScheduleMilestones(goalId: String, steps: List<Pair<String, Date>>): Int {
+        val cleanSteps = steps.mapNotNull { (title, date) ->
+            val clean = title.trim().take(200)
+            if (clean.isEmpty()) null else clean to date
+        }
+        if (cleanSteps.isEmpty()) return 0
+        val currentGoal = repository.observeGoals().first().firstOrNull { it.id == goalId } ?: return 0
+        val created = cleanSteps.map { (title, date) ->
+            GoalMilestone(
+                id = "ms_${UUID.randomUUID().toString().take(8)}",
+                title = title,
+                isDone = false
+            ) to date
+        }
+        val updated = currentGoal.copy(milestones = currentGoal.milestones + created.map { it.first })
+        if (repository.updateGoal(updated).isFailure) return 0
+        created.forEach { (milestone, date) ->
+            repository.sendMilestoneToDay(goalId, milestone.id, date)
+        }
+        return created.size
     }
 
     fun setFocusWeek(goalId: String, weekId: String?) {

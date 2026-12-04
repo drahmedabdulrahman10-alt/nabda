@@ -96,6 +96,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.SettingsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TodayScreen
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusScreen
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
+import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.WeekAssistantDialog
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.WeekGoalsSection
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.TaskSheetHost
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.rememberTaskActions
@@ -361,6 +362,7 @@ fun NabdaApp(
                         }
                         NabdaDestination.CALENDAR -> CalendarDestination(
                             dailyViewModel = dailyViewModel,
+                            repository = repository,
                             onOpenDay = { dayId ->
                                 dailyViewModel.selectDay(dayId)
                                 navigate(NabdaDestination.TODAY)
@@ -428,6 +430,7 @@ private fun NabdaDestination.titleFull(): String =
 @Composable
 private fun CalendarDestination(
     dailyViewModel: DailyTasksViewModel,
+    repository: io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository,
     onOpenDay: (String) -> Unit,
     modifier: Modifier
 ) {
@@ -436,7 +439,11 @@ private fun CalendarDestination(
     val data = (weeksState as? UiState.Success)?.data ?: WeeksDashboardData()
     ShowMessages(weeksViewModel.statusBannerMessage, weeksViewModel::clearStatusBanner)
 
+    val userSettings by remember(repository) {
+        repository.observeUserSettings()
+    }.collectAsStateWithLifecycle(initialValue = null)
     var reflectionWeekStart by remember { mutableStateOf<Date?>(null) }
+    var assistantWeekStart by remember { mutableStateOf<Date?>(null) }
     var openTask by remember { mutableStateOf<DailyTask?>(null) }
     val goalsViewModel = nabdaViewModel { GoalsViewModel(it) }
     val goalsState by goalsViewModel.uiState.collectAsStateWithLifecycle()
@@ -463,6 +470,11 @@ private fun CalendarDestination(
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
+                if (userSettings?.weekAssistantEnabled != false) {
+                    TextButton(onClick = { assistantWeekStart = weekStart }) {
+                        Text("✨ مساعد الأسبوع")
+                    }
+                }
                 TextButton(onClick = { reflectionWeekStart = weekStart }) {
                     Text(if (note.isBlank()) "أضف تأملات الأسبوع" else "تأملات الأسبوع: $note", maxLines = 2)
                 }
@@ -473,6 +485,14 @@ private fun CalendarDestination(
 
     openTask?.let { task ->
         TaskSheetHost(task, dailyViewModel) { openTask = null }
+    }
+
+    assistantWeekStart?.let { weekStart ->
+        WeekAssistantDialog(
+            weekStart = weekStart,
+            repository = repository,
+            onDismiss = { assistantWeekStart = null }
+        )
     }
 
     reflectionWeekStart?.let { weekStart ->

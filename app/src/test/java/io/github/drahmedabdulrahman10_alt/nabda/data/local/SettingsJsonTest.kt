@@ -48,6 +48,7 @@ class SettingsJsonTest {
             ),
             aiProvider = "OPENROUTER",
             aiModelName = "some/model",
+            weekAssistantEnabled = false,
             whatsAppMessage = "سلام يا {الاسم}",
             prayerLat = 30.0444,
             prayerLon = 31.2357,
@@ -99,6 +100,7 @@ class SettingsJsonTest {
         assertEquals(false, loaded.prayerDayLayout)
         assertEquals(true, loaded.hapticFeedback)
         assertEquals(true, loaded.weeklySummaryEnabled)
+        assertEquals(true, loaded.weekAssistantEnabled)
         assertEquals(defaults.whatsAppMessage, loaded.whatsAppMessage)
         assertEquals(null, loaded.prayerLat)
         assertEquals(null, loaded.prayerLon)

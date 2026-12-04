@@ -166,6 +166,7 @@ data class UserSettings(
     val geminiApiKey: String = "",
     val openRouterApiKey: String = "",
     val aiModelName: String = "gemini-3.8-flash",
+    val weekAssistantEnabled: Boolean = true,
     val whatsAppMessage: String = DEFAULT_WHATSAPP_MESSAGE,
     val prayerLat: Double? = null,
     val prayerLon: Double? = null,

@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Goal
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.GoalMilestone
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.GoalTimeframe
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ProgressRing
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.GoalsScreenData
 import io.github.drahmedabdulrahman10_alt.nabda.ui.viewmodel.GoalsViewModel
@@ -113,6 +114,7 @@ fun GoalsScreen(
     var editingGoalId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingGoal = editingGoalId?.let { id -> (uiState as? UiState.Success)?.data?.goals?.firstOrNull { it.id == id } }
     var sendingStep by remember { mutableStateOf<Pair<Goal, GoalMilestone>?>(null) }
+    var splittingGoal by remember { mutableStateOf<Goal?>(null) }
     // Period groups the user closed, and goals the user opened.
     val closedGroups = viewModel.closedGroups
     val openGoals = viewModel.openGoals
@@ -235,12 +237,14 @@ fun GoalsScreen(
                                     goal = goal,
                                     open = goalOpen,
                                     isWeekFocus = goal.focusWeekId == data.thisWeekId,
+                                    weekAssistantEnabled = data.userSettings.weekAssistantEnabled,
                                     stepDates = data.stepDates,
                                     onToggleOpen = { if (goalOpen) openGoals -= goal.id else openGoals += goal.id },
                                     onToggleGoalCompleted = { viewModel.toggleGoalCompleted(goal.id) },
                                     onToggleMilestone = { viewModel.toggleGoalMilestone(goal.id, it) },
                                     onRenameMilestone = { id, title -> viewModel.renameMilestone(goal.id, id, title) },
                                     onSendMilestone = { ms -> sendingStep = goal to ms },
+                                    onSplitToSteps = { splittingGoal = goal },
                                     onAdjustProgress = { viewModel.adjustGoalProgress(goal.id, it) },
                                     onToggleWeekFocus = { viewModel.toggleFocusThisWeek(goal) },
                                     onEdit = {
@@ -268,6 +272,16 @@ fun GoalsScreen(
                 sendingStep = null
                 viewModel.sendMilestoneToDay(goal.id, step.id, date)
             }
+        )
+    }
+
+    splittingGoal?.let { goal ->
+        val settings = (uiState as? UiState.Success)?.data?.userSettings ?: UserSettings()
+        GoalSplitDialog(
+            goal = goal,
+            settings = settings,
+            onApply = { steps -> viewModel.addAndScheduleMilestones(goal.id, steps) },
+            onDismiss = { splittingGoal = null }
         )
     }
 
@@ -384,12 +398,14 @@ private fun GoalRow(
     goal: Goal,
     open: Boolean,
     isWeekFocus: Boolean,
+    weekAssistantEnabled: Boolean,
     stepDates: Map<String, Date>,
     onToggleOpen: () -> Unit,
     onToggleGoalCompleted: () -> Unit,
     onToggleMilestone: (String) -> Unit,
     onRenameMilestone: (String, String) -> Unit,
     onSendMilestone: (GoalMilestone) -> Unit,
+    onSplitToSteps: () -> Unit,
     onAdjustProgress: (Int) -> Unit,
     onToggleWeekFocus: () -> Unit,
     onEdit: () -> Unit,
@@ -480,6 +496,14 @@ private fun GoalRow(
                         OutlinedButton(onClick = { onAdjustProgress(10) }, enabled = progress < 100) {
                             Text("+10%")
                         }
+                    }
+                }
+                if (weekAssistantEnabled) {
+                    TextButton(
+                        onClick = onSplitToSteps,
+                        modifier = Modifier.testTag("split_goal_steps_${goal.id}")
+                    ) {
+                        Text("✨ قسّم لخطوات")
                     }
                 }
                 FlowRow(

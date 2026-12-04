@@ -209,6 +209,7 @@ object SettingsJson {
             if (s.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER) AiTaskAssistantService.DEFAULT_OPENROUTER_MODEL
             else AiTaskAssistantService.DEFAULT_GEMINI_MODEL
         }.take(150))
+        put("weekAssistantEnabled", s.weekAssistantEnabled)
         put("whatsAppMessage", s.whatsAppMessage.take(500))
         if (s.prayerLat != null && s.prayerLon != null && s.prayerLat.isFinite() && s.prayerLon.isFinite()) {
             put("prayerLat", s.prayerLat)
@@ -303,6 +304,7 @@ object SettingsJson {
                     else -> AiTaskAssistantService.DEFAULT_GEMINI_MODEL
                 }
             },
+            weekAssistantEnabled = o.optBoolean("weekAssistantEnabled", d.weekAssistantEnabled),
             whatsAppMessage = o.optString("whatsAppMessage", d.whatsAppMessage),
             prayerLat = if (o.has("prayerLat") && !o.isNull("prayerLat")) {
                 o.optDouble("prayerLat").takeIf { it.isFinite() }
