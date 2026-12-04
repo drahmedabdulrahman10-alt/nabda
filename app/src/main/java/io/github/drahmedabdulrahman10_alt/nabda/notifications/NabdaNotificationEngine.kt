@@ -26,6 +26,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.NabdaDefaults
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarNav
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.time.LocalDate
@@ -125,7 +126,8 @@ object NabdaNotificationEngine {
         body: String,
         actions: List<NotificationCompat.Action> = emptyList(),
         timeoutAfterMs: Long? = null,
-        onlyAlertOnce: Boolean = false
+        onlyAlertOnce: Boolean = false,
+        openAzkar: String? = null
     ) {
         if (!hasNotificationPermission(context)) return
 
@@ -134,6 +136,7 @@ object NabdaNotificationEngine {
             notificationId,
             Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                if (openAzkar != null) putExtra(AzkarNav.EXTRA_OPEN_AZKAR, openAzkar)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -348,7 +351,8 @@ object NabdaNotificationEngine {
                     notificationId = id,
                     title = title,
                     body = body,
-                    actions = listOf(doneButton, snoozeButton)
+                    actions = listOf(doneButton, snoozeButton),
+                    openAzkar = azkarType
                 )
             }
         }

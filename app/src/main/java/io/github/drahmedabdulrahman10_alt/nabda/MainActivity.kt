@@ -6,6 +6,10 @@ import android.app.Activity
 import android.content.Context
 import android.os.Build
 import android.content.Intent
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarKind
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarNav
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarScreen
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.tab
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -37,6 +41,7 @@ import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material.icons.filled.WbTwilight
 import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Today
@@ -121,6 +126,7 @@ enum class NabdaDestination(val titleAr: String, val icon: ImageVector, val pare
     DAILY("اليومية", Icons.Default.Repeat),
     MORE("المزيد", Icons.Default.MoreHoriz),
     KINSHIP("صلة الرحم", Icons.Default.Favorite, MORE),
+    AZKAR("الأذكار والمسبحة", Icons.Default.WbTwilight, MORE),
     QUOTES("الحِكم والاقتباسات", Icons.Default.FormatQuote, MORE),
     GOALS("الأهداف", Icons.Default.Flag, MORE),
     IMPORT("استيراد جدول", Icons.Default.Download, MORE),
@@ -148,6 +154,7 @@ class MainActivity : ComponentActivity() {
             withContext(Dispatchers.IO) { FocusTimer.load(applicationContext) }
             if (openFocus) FocusTimer.openScreen(null)
         }
+        if (savedInstanceState == null) openAzkarFrom(intent)
         setContent { NabdaApp(quickAddRequest) }
     }
 
@@ -155,6 +162,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false)) FocusTimer.openScreen(null)
         if (intent.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
+        openAzkarFrom(intent)
+    }
+
+    /** The azkar notification opens its azkar. */
+    private fun openAzkarFrom(intent: Intent?) {
+        AzkarKind.fromId(intent?.getStringExtra(AzkarNav.EXTRA_OPEN_AZKAR))?.let { AzkarNav.open(it.tab()) }
     }
 }
 
@@ -320,7 +333,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                             )
                         }
                         // IMPORT opens as a dialog over المزيد, so it never becomes a screen of its own.
-                        NabdaDestination.MORE, NabdaDestination.IMPORT ->
+                        NabdaDestination.MORE, NabdaDestination.IMPORT, NabdaDestination.AZKAR ->
                             MoreScreen(onOpen = ::navigate, modifier = contentModifier)
                         NabdaDestination.KINSHIP -> {
                             val dailyState by dailyViewModel.uiState.collectAsStateWithLifecycle()
@@ -351,6 +364,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                     }
                 }
             }
+            AzkarOverlay()
             FocusOverlay(repository)
         }
     }
@@ -451,7 +465,16 @@ private fun MoreScreen(onOpen: (NabdaDestination) -> Unit, modifier: Modifier) {
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { if (entry == NabdaDestination.IMPORT) showImport = true else onOpen(entry) }
+                    .clickable {
+                        when (entry) {
+                            NabdaDestination.IMPORT -> showImport = true
+                            // The azkar open over everything, on the ones for this time of day.
+                            NabdaDestination.AZKAR -> AzkarNav.open(
+                                AzkarKind.forHour(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)).tab()
+                            )
+                            else -> onOpen(entry)
+                        }
+                    }
                     .heightIn(min = 60.dp)
                     .padding(horizontal = 4.dp)
             ) {
@@ -516,6 +539,14 @@ private fun AskForNotificationPermissionOnce() {
             launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
+}
+
+/** The azkar screen, drawn over everything while it is open. */
+@Composable
+private fun AzkarOverlay() {
+    val tab by AzkarNav.open.collectAsStateWithLifecycle()
+    val open = tab ?: return
+    AzkarScreen(tab = open, onTab = AzkarNav::open, onClose = { AzkarNav.open.value = null })
 }
 
 /** The focus timer screen, drawn over everything while it is open. */

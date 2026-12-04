@@ -104,6 +104,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarKind
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.AzkarNav
+import io.github.drahmedabdulrahman10_alt.nabda.azkar.tab
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
@@ -994,11 +997,22 @@ private fun DailyChips(items: List<FixedTaskStatusUi>, onToggle: (FixedTaskStatu
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (item in items) {
             key(item.fixedTask.id) {
+                // «أذكار الصباح» / «أذكار المساء» not done yet: ▶ opens the azkar to read and count.
+                val azkar = if (item.isCompletedOnSelectedDay) null else AzkarKind.forTaskTitle(item.fixedTask.title)
                 FilterChip(
                     selected = item.isCompletedOnSelectedDay,
-                    onClick = { onToggle(item) },
+                    onClick = { if (azkar != null) AzkarNav.open(azkar.tab()) else onToggle(item) },
                     label = { Text(item.fixedTask.title) },
-                    leadingIcon = if (item.isCompletedOnSelectedDay) {
+                    leadingIcon = if (azkar != null) {
+                        {
+                            Icon(
+                                Icons.Default.PlayArrow,
+                                contentDescription = "ابدأ",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(FilterChipDefaults.IconSize)
+                            )
+                        }
+                    } else if (item.isCompletedOnSelectedDay) {
                         {
                             Icon(
                                 Icons.Default.Check,
@@ -1023,6 +1037,8 @@ private fun DailyChips(items: List<FixedTaskStatusUi>, onToggle: (FixedTaskStatu
                     },
                     border = if (item.isWarningActive && !item.isCompletedOnSelectedDay) {
                         BorderStroke(1.dp, MaterialTheme.colorScheme.error)
+                    } else if (azkar != null) {
+                        BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
                     } else {
                         FilterChipDefaults.filterChipBorder(
                             enabled = true,

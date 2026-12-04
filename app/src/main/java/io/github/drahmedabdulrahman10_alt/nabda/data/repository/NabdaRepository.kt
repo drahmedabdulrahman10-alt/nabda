@@ -1148,8 +1148,8 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
             goals.update { list -> list.orEmpty().filterNot { it.id == goalId } }
         }
 
-    private companion object {
-        const val KEY_SETTINGS = "settings"
+    companion object {
+        private const val KEY_SETTINGS = "settings"
         const val AZKAR_MORNING_TITLE = "أذكار الصباح"
         const val AZKAR_EVENING_TITLE = "أذكار المساء"
 

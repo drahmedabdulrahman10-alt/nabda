@@ -7,6 +7,7 @@
         <exclude domain="sharedpref" path="nabda_sound.xml" />
         <exclude domain="sharedpref" path="nabda_backup.xml" />
         <exclude domain="sharedpref" path="nabda_prefs.xml" />
+        <exclude domain="sharedpref" path="nabda_azkar.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="nabda_focus.xml" />
@@ -14,5 +15,6 @@
         <exclude domain="sharedpref" path="nabda_sound.xml" />
         <exclude domain="sharedpref" path="nabda_backup.xml" />
         <exclude domain="sharedpref" path="nabda_prefs.xml" />
+        <exclude domain="sharedpref" path="nabda_azkar.xml" />
     </device-transfer>
 </data-extraction-rules>
