@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,8 +107,10 @@ fun GoalsScreen(
     val notifier = io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier.current
     ShowMessages(viewModel.message, viewModel::clearMessage)
 
-    var showAddOrEditDialog by remember { mutableStateOf(false) }
-    var editingGoal by remember { mutableStateOf<Goal?>(null) }
+    var showAddOrEditDialog by rememberSaveable { mutableStateOf(false) }
+    // Kept by id so an open edit dialog survives rotation and process death.
+    var editingGoalId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editingGoal = editingGoalId?.let { id -> (uiState as? UiState.Success)?.data?.goals?.firstOrNull { it.id == id } }
     var sendingStep by remember { mutableStateOf<Pair<Goal, GoalMilestone>?>(null) }
     // Period groups the user closed, and goals the user opened.
     val closedGroups = viewModel.closedGroups
@@ -118,7 +121,7 @@ fun GoalsScreen(
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = {
-                    editingGoal = null
+                    editingGoalId = null
                     showAddOrEditDialog = true
                 },
                 icon = { Icon(Icons.Default.Add, contentDescription = null) },
@@ -240,7 +243,7 @@ fun GoalsScreen(
                                     onAdjustProgress = { viewModel.adjustGoalProgress(goal.id, it) },
                                     onToggleWeekFocus = { viewModel.toggleFocusThisWeek(goal) },
                                     onEdit = {
-                                        editingGoal = goal
+                                        editingGoalId = goal.id
                                         showAddOrEditDialog = true
                                     },
                                     onDelete = {
@@ -267,7 +270,7 @@ fun GoalsScreen(
         )
     }
 
-    if (showAddOrEditDialog) {
+    if (showAddOrEditDialog && (editingGoalId == null || editingGoal != null)) {
         val periods = (uiState as? UiState.Success)?.data?.goals
             ?.filter { it.timeframeEnum == GoalTimeframe.QUARTERLY }
             ?.map { it.periodLabel.trim() }
@@ -279,7 +282,7 @@ fun GoalsScreen(
             existingPeriods = periods,
             onDismiss = {
                 showAddOrEditDialog = false
-                editingGoal = null
+                editingGoalId = null
             },
             onSave = { title, description, timeframe, periodLabel, progress, milestones ->
                 val existing = editingGoal
@@ -305,7 +308,7 @@ fun GoalsScreen(
                     )
                 }
                 showAddOrEditDialog = false
-                editingGoal = null
+                editingGoalId = null
             }
         )
     }
@@ -703,12 +706,12 @@ private fun AddOrEditGoalDialog(
         GoalTimeframe.QUARTERLY -> ""
     }
 
-    var title by remember { mutableStateOf(initialGoal?.title ?: "") }
-    var description by remember { mutableStateOf(initialGoal?.description ?: "") }
-    var showNote by remember { mutableStateOf(!initialGoal?.description.isNullOrBlank()) }
-    var timeframe by remember { mutableStateOf(initialGoal?.timeframeEnum ?: GoalTimeframe.MONTHLY) }
+    var title by rememberSaveable { mutableStateOf(initialGoal?.title ?: "") }
+    var description by rememberSaveable { mutableStateOf(initialGoal?.description ?: "") }
+    var showNote by rememberSaveable { mutableStateOf(!initialGoal?.description.isNullOrBlank()) }
+    var timeframe by rememberSaveable { mutableStateOf(initialGoal?.timeframeEnum ?: GoalTimeframe.MONTHLY) }
     // A month or year goal names its period by itself; only "فترة أخرى" asks for a name.
-    var customPeriod by remember {
+    var customPeriod by rememberSaveable {
         mutableStateOf(
             initialGoal?.periodLabel?.takeIf { initialGoal.timeframeEnum == GoalTimeframe.QUARTERLY } ?: ""
         )
@@ -719,7 +722,7 @@ private fun AddOrEditGoalDialog(
             if (initialGoal != null) addAll(initialGoal.milestones)
         }
     }
-    var newMilestoneTitle by remember { mutableStateOf("") }
+    var newMilestoneTitle by rememberSaveable { mutableStateOf("") }
     val addMilestone = {
         val clean = newMilestoneTitle.trim()
         if (clean.isNotEmpty()) {

@@ -435,7 +435,7 @@ private fun WeeksDashboardData.reflectionFor(weekStart: Date): String {
 
 @Composable
 private fun MoreScreen(onOpen: (NabdaDestination) -> Unit, modifier: Modifier) {
-    var showImport by remember { mutableStateOf(false) }
+    var showImport by rememberSaveable { mutableStateOf(false) }
     Column(modifier = modifier.padding(horizontal = 16.dp)) {
         val entries = NabdaDestination.entries.filter { it.parent == NabdaDestination.MORE }
         entries.forEachIndexed { index, entry ->

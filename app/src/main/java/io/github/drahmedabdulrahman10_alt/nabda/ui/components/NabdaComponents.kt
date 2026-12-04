@@ -67,11 +67,11 @@ fun ProgressRing(
 fun dialIntent(phone: String): Intent =
     Intent(Intent.ACTION_DIAL, Uri.parse("tel:${phone.trim()}")).apply { flags = Intent.FLAG_ACTIVITY_NEW_TASK }
 
-fun launchPhoneDialer(context: Context, phone: String) {
-    try {
-        context.startActivity(dialIntent(phone))
-    } catch (ignored: Exception) {
-    }
+fun launchPhoneDialer(context: Context, phone: String): Boolean = try {
+    context.startActivity(dialIntent(phone))
+    true
+} catch (_: Exception) {
+    false
 }
 
 /** Fills a WhatsApp greeting [template] (falling back to the default when blank) with [name]. */
@@ -106,9 +106,9 @@ fun launchWhatsAppChat(
     phone: String,
     name: String,
     template: String = DEFAULT_WHATSAPP_MESSAGE
-) {
-    try {
-        context.startActivity(whatsAppIntent(context, phone, name, template))
-    } catch (ignored: Exception) {
-    }
+): Boolean = try {
+    context.startActivity(whatsAppIntent(context, phone, name, template))
+    true
+} catch (_: Exception) {
+    false
 }

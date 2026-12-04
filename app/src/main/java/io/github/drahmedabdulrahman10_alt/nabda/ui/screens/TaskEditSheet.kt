@@ -73,7 +73,7 @@ internal fun TaskEditSheet(
     onPostpone: (DailyTask) -> Unit,
     onMoveTo: (DailyTask, Date) -> Unit,
     onFocus: (DailyTask) -> Unit,
-    onDelete: () -> Unit
+    onDelete: (DailyTask) -> Unit
 ) {
     var title by remember(task.id) { mutableStateOf(task.title) }
     var priority by remember(task.id) { mutableStateOf(task.priorityEnum) }
@@ -212,7 +212,7 @@ internal fun TaskEditSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDelete) {
+                TextButton(onClick = { keyboard?.hide(); onDelete(edited()) }) {
                     Text("حذف", color = MaterialTheme.colorScheme.error)
                 }
                 Spacer(Modifier.weight(1f))
@@ -286,9 +286,9 @@ internal fun TaskSheetHost(task: DailyTask, viewModel: DailyTasksViewModel, onDi
             onDismiss()
             actions.moveTo(keep(edited), date)
         },
-        onDelete = {
+        onDelete = { edited ->
             onDismiss()
-            actions.delete(task)
+            actions.delete(keep(edited))
         }
     )
 }

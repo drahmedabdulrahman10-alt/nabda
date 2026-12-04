@@ -188,14 +188,22 @@ fun ContactsScreen(
                                 )
                             }
 
-                            IconButton(onClick = { launchPhoneDialer(context, contact.phone) }) {
+                            IconButton(onClick = {
+                                if (!launchPhoneDialer(context, contact.phone)) {
+                                    notifier.show("مفيش تطبيق اتصال على الموبايل")
+                                }
+                            }) {
                                 Icon(
                                     Icons.Default.Call,
                                     contentDescription = "اتصال",
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
-                            IconButton(onClick = { launchWhatsAppChat(context, contact.phone, contact.name, whatsAppMessage) }) {
+                            IconButton(onClick = {
+                                if (!launchWhatsAppChat(context, contact.phone, contact.name, whatsAppMessage)) {
+                                    notifier.show("واتساب مش متسطّب")
+                                }
+                            }) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.Chat,
                                     contentDescription = "واتساب",

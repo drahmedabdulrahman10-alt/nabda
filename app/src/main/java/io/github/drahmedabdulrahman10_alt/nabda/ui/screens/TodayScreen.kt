@@ -105,8 +105,10 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Quote
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ReminderProblemBanner
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchPhoneDialer
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.launchWhatsAppChat
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.reminderProblem
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AmiriFontFamily
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityHighAccent
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.PriorityMediumAccent
@@ -144,14 +146,16 @@ fun TodayScreen(
     focusQuickAddRequest: Int = 0,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val notifier = LocalNotifier.current
     val statusMessage by viewModel.statusBannerMessage.collectAsStateWithLifecycle()
     val isAiParsing by viewModel.isAiParsing.collectAsStateWithLifecycle()
     val aiDialogError by viewModel.aiDialogError.collectAsStateWithLifecycle()
 
     var editingTask by remember { mutableStateOf<DailyTask?>(null) }
-    var showAiDialog by remember { mutableStateOf(false) }
+    var showAiDialog by rememberSaveable { mutableStateOf(false) }
     var showOverdue by remember { mutableStateOf(false) }
+    var reminderIssue by remember { mutableStateOf(reminderProblem(context)) }
 
     // Reordering: a long press lifts a task, dragging moves it, and the new order is saved on release.
     // dragOrder holds the order shown while dragging (and until the saved order comes back).
@@ -163,6 +167,7 @@ fun TodayScreen(
 
     LifecycleResumeEffect(Unit) {
         viewModel.onResume()
+        reminderIssue = reminderProblem(context)
         onPauseOrDispose { }
     }
 
@@ -208,6 +213,11 @@ fun TodayScreen(
             modifier = Modifier.weight(1f),
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)
         ) {
+            reminderIssue?.let { issue ->
+                item(key = "reminder_health") {
+                    ReminderProblemBanner(problem = issue)
+                }
+            }
             item(key = "header") {
                 DayHeader(data = data, onJumpToToday = viewModel::selectToday)
             }
@@ -550,6 +560,7 @@ private fun RemindersBlock(
     onTogglePinned: (PinnedContactStatusUi) -> Unit
 ) {
     val context = LocalContext.current
+    val notifier = LocalNotifier.current
     var quoteExpanded by rememberSaveable(quote.id) { mutableStateOf(false) }
     // The quote stays first on the screen; relatives get their own box under it.
     Column {
@@ -626,15 +637,21 @@ private fun RemindersBlock(
                     )
                     // Calling or messaging from here counts as keeping in touch (with "تراجع").
                     IconButton(onClick = {
-                        launchPhoneDialer(context, suggestedContact.phone)
-                        onContactDone(suggestedContact)
+                        if (launchPhoneDialer(context, suggestedContact.phone)) {
+                            onContactDone(suggestedContact)
+                        } else {
+                            notifier.show("مفيش تطبيق اتصال على الموبايل")
+                        }
                     }) {
                         Icon(Icons.Default.Call, contentDescription = "اتصال")
                     }
                     IconButton(
                         onClick = {
-                            launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name, whatsAppMessage)
-                            onContactDone(suggestedContact)
+                            if (launchWhatsAppChat(context, suggestedContact.phone, suggestedContact.name, whatsAppMessage)) {
+                                onContactDone(suggestedContact)
+                            } else {
+                                notifier.show("واتساب مش متسطّب")
+                            }
                         }
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "رسالة واتساب")

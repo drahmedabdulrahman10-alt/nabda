@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -129,7 +130,8 @@ fun InteractiveCalendarView(
     var gridMode by position::mode
 
     // Selected date for quick inspection / task creation dialog
-    var inspectedCellDate by remember { mutableStateOf<CalendarGridCellDate?>(null) }
+    // Saved so the open day dialog (and what is typed in it) survives rotation.
+    var inspectedCellDate by rememberSaveable(stateSaver = CellDateSaver) { mutableStateOf<CalendarGridCellDate?>(null) }
 
     // Long-press drag-and-drop state. Cell bounds and dates are only read while dragging, so they
     // are plain maps: updating them on every scroll frame must not touch Compose state.
@@ -640,8 +642,8 @@ private fun CalendarDayQuickDialog(
     onAddTask: (String, TaskPriority) -> Unit,
     onOpenFullDayScreen: () -> Unit
 ) {
-    var newTaskTitle by remember { mutableStateOf("") }
-    var selectedPriority by remember { mutableStateOf(TaskPriority.MEDIUM) }
+    var newTaskTitle by rememberSaveable { mutableStateOf("") }
+    var selectedPriority by rememberSaveable { mutableStateOf(TaskPriority.MEDIUM) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -837,3 +839,14 @@ class CalendarPosition {
     var weekAnchor by mutableStateOf(ArabicCalendarUtils.startOfDay(Date()))
     var mode by mutableStateOf(CalendarGridMode.WEEK)
 }
+
+/** Saves a calendar cell as plain values, so the day dialog can be restored after rotation. */
+private val CellDateSaver = androidx.compose.runtime.saveable.Saver<CalendarGridCellDate?, ArrayList<Any>>(
+    save = { cell ->
+        if (cell == null) arrayListOf() else arrayListOf(cell.date.time, cell.dateKey, cell.dayOfMonth, cell.isCurrentMonth, cell.isToday)
+    },
+    restore = { v ->
+        if (v.size < 5) null
+        else CalendarGridCellDate(java.util.Date(v[0] as Long), v[1] as String, v[2] as Int, v[3] as Boolean, v[4] as Boolean)
+    }
+)

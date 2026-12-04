@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,8 +66,8 @@ fun BulkScheduleImportDialog(
     onImportJson: (String) -> Unit
 ) {
     val clipboardManager = LocalClipboardManager.current
-    var userGoalHint by remember { mutableStateOf("") }
-    var jsonInput by remember { mutableStateOf("") }
+    var userGoalHint by rememberSaveable { mutableStateOf("") }
+    var jsonInput by rememberSaveable { mutableStateOf("") }
     var copyFeedback by remember { mutableStateOf<String?>(null) }
     var showPromptPreview by remember { mutableStateOf(false) }
 

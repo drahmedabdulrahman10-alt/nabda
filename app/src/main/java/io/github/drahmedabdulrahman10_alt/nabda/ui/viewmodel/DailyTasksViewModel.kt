@@ -22,7 +22,9 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
 import java.util.Calendar
 import java.util.Date
+import java.util.TimeZone
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -146,6 +148,16 @@ class DailyTasksViewModel(
             started = SharingStarted.WhileSubscribed(5000L),
             initialValue = UiState.Loading
         )
+
+    init {
+        // Keep "today" rolled forward if the app stays open across local midnight.
+        viewModelScope.launch {
+            while (true) {
+                delay(millisUntilNextMidnight(System.currentTimeMillis(), TimeZone.getDefault()))
+                onResume()
+            }
+        }
+    }
 
     /** Call when the screen comes back to the foreground so "today" follows the real date. */
     fun onResume() {
@@ -487,4 +499,17 @@ class DailyTasksViewModel(
     private companion object {
         const val TAG = "DailyTasksVM"
     }
+}
+
+/** Milliseconds from [now] until 1 second past the next local midnight in [tz]. */
+internal fun millisUntilNextMidnight(now: Long, tz: TimeZone = TimeZone.getDefault()): Long {
+    val nextMidnight = Calendar.getInstance(tz).apply {
+        timeInMillis = now
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+        add(Calendar.DAY_OF_YEAR, 1)
+    }
+    return (nextMidnight.timeInMillis - now + 1_000L).coerceAtLeast(1_000L)
 }
