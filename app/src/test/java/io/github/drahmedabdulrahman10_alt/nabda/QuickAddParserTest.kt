@@ -203,7 +203,7 @@ class QuickAddParserTest {
         assertEquals(3, QuickAddParser.parse("الإثنين شغل", friday).dayOffset)
         assertEquals(4, QuickAddParser.parse("التلات شغل", friday).dayOffset)
         assertEquals(4, QuickAddParser.parse("الثلاثاء شغل", friday).dayOffset)
-        assertEquals(4, QuickAddParser.parse("الثلاث شغل", friday).dayOffset)
+        assertEquals(4, QuickAddParser.parse("يوم التلات شغل", friday).dayOffset)
         assertEquals(5, QuickAddParser.parse("الأربع شغل", friday).dayOffset)
         assertEquals(5, QuickAddParser.parse("الاربعاء شغل", friday).dayOffset)
         assertEquals(7, QuickAddParser.parse("الجمعة شغل", friday).dayOffset)
@@ -341,5 +341,31 @@ class QuickAddParserTest {
         assertFalse(QuickAddParser.parse("الساعة 25 مراجعة", friday).understood)
         assertFalse(QuickAddParser.parse("5:75م مراجعة", friday).understood)
         assertFalse(QuickAddParser.parse("الساعة 9:99 مراجعة", friday).understood)
+    }
+
+    @Test
+    fun alThalath_isNotTreatedAsTuesday() {
+        val result = QuickAddParser.parse("الثلاث مهام الأساسية", friday)
+        assertFalse(result.understood)
+        assertNull(result.dayOffset)
+        assertEquals("الثلاث مهام الأساسية", result.title)
+    }
+
+    @Test
+    fun allParserRegexes_compileWithoutUnicodeProperties() {
+        val regexes = QuickAddParser::class.java.declaredFields
+            .filter { it.type == Regex::class.java }
+            .map { field ->
+                field.isAccessible = true
+                field.name to (field.get(QuickAddParser) as Regex)
+            }
+
+        assertTrue("Expected parser regex fields", regexes.size >= 4)
+        for ((name, regex) in regexes) {
+            assertFalse("$name must not contain \\p{", regex.pattern.contains("\\p{"))
+            assertFalse("$name must not contain \\P{", regex.pattern.contains("\\P{"))
+            val flags = regex.options.fold(0) { acc, opt -> acc or opt.value }
+            java.util.regex.Pattern.compile(regex.pattern, flags)
+        }
     }
 }
