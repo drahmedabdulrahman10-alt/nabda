@@ -30,7 +30,10 @@ class AiTaskAssistantService {
         const val PROVIDER_OPENROUTER = "OPENROUTER"
 
         const val DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+        const val FALLBACK_GEMINI_MODEL = "gemini-3.5-flash"
         const val DEFAULT_OPENROUTER_MODEL = "google/gemini-3.8-flash"
+
+        private val FALLBACK_HTTP_STATUSES = setOf(429, 500, 502, 503, 504)
 
         /** Earlier defaults that Google has retired; settings that still hold one move to today's default. */
         val RETIRED_MODELS = setOf("gemini-2.5-flash", "google/gemini-2.5-flash")
@@ -53,6 +56,13 @@ class AiTaskAssistantService {
                 settings.geminiApiKey
             }
             return key.isNotBlank()
+        }
+
+        /** Returns true when a failed Gemini call should retry once with [FALLBACK_GEMINI_MODEL]. */
+        internal fun shouldFallback(status: Int, model: String): Boolean {
+            if (status !in FALLBACK_HTTP_STATUSES) return false
+            val cleanModel = model.trim().removePrefix("models/").trim()
+            return cleanModel != FALLBACK_GEMINI_MODEL
         }
 
         /**
@@ -106,7 +116,7 @@ class AiTaskAssistantService {
             val rawResponseText = if (provider == PROVIDER_OPENROUTER) {
                 callOpenRouter(apiKey, model, systemPrompt, userText)
             } else {
-                callGemini(apiKey, model, systemPrompt, userText)
+                callGeminiWithFallback(apiKey, model, systemPrompt, userText).text
             }
             Result.success(rawResponseText.replace(JSON_FENCE, "").trim())
         } catch (e: CancellationException) {
@@ -116,13 +126,22 @@ class AiTaskAssistantService {
         }
     }
 
+    private data class GeminiResponse(val text: String, val modelUsed: String)
+    private data class ParsedTasksResponse(val tasks: List<ParsedTaskDto>, val modelUsed: String)
+
     /**
      * Parses free-form Arabic text or speech transcript into a list of [ParsedTaskDto].
      */
     suspend fun parseNaturalLanguageTasks(
         userInput: String,
         settings: UserSettings
-    ): Result<List<ParsedTaskDto>> = withContext(Dispatchers.IO) {
+    ): Result<List<ParsedTaskDto>> =
+        parseNaturalLanguageTasksWithModel(userInput, settings).map { it.tasks }
+
+    private suspend fun parseNaturalLanguageTasksWithModel(
+        userInput: String,
+        settings: UserSettings
+    ): Result<ParsedTasksResponse> = withContext(Dispatchers.IO) {
         val cleanInput = userInput.trim()
         if (cleanInput.isEmpty()) {
             return@withContext Result.failure(IllegalArgumentException("الرجاء إدخال نص أو التحدث بالمهام أولاً."))
@@ -138,9 +157,11 @@ class AiTaskAssistantService {
         if (apiKey.isEmpty()) {
             // No key: split the text on the phone instead of stopping with an error.
             val local = splitLocally(cleanInput)
-            return@withContext if (local.isNotEmpty()) Result.success(local) else Result.failure(
-                IllegalArgumentException("لم أجد مهام في النص. اكتب كل مهمة في سطر.")
-            )
+            return@withContext if (local.isNotEmpty()) {
+                Result.success(ParsedTasksResponse(local, ""))
+            } else {
+                Result.failure(IllegalArgumentException("لم أجد مهام في النص. اكتب كل مهمة في سطر."))
+            }
         }
 
         val model = settings.aiModelName.trim().ifBlank {
@@ -148,18 +169,21 @@ class AiTaskAssistantService {
         }
 
         try {
-            val rawResponseText = if (provider == PROVIDER_OPENROUTER) {
-                callOpenRouter(apiKey, model, SYSTEM_PROMPT, cleanInput)
+            val (rawResponseText, answeredModel) = if (provider == PROVIDER_OPENROUTER) {
+                callOpenRouter(apiKey, model, SYSTEM_PROMPT, cleanInput) to model
             } else {
-                callGemini(apiKey, model, SYSTEM_PROMPT, cleanInput)
+                val response = callGeminiWithFallback(apiKey, model, SYSTEM_PROMPT, cleanInput)
+                response.text to response.modelUsed
             }
 
             val parsedTasks = parseTasksJsonArray(rawResponseText)
             if (parsedTasks.isEmpty()) {
                 Result.failure(IllegalStateException("لم يتم العثور على مهام واضحة في النص المدخل."))
             } else {
-                Result.success(parsedTasks)
+                Result.success(ParsedTasksResponse(parsedTasks, answeredModel))
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             Result.failure(IllegalStateException(friendlyError(e), e))
         }
@@ -176,15 +200,21 @@ class AiTaskAssistantService {
             return@withContext Result.failure(IllegalStateException("أدخل مفتاح الخدمة أولًا ثم اختبر الاتصال."))
         }
         val testSample = "مراجعة ورد القرآن الكريم صباحاً ضروري"
-        val res = parseNaturalLanguageTasks(testSample, settings)
+        val res = parseNaturalLanguageTasksWithModel(testSample, settings)
         res.fold(
-            onSuccess = { tasks ->
+            onSuccess = { (tasks, answeredModel) ->
                 val providerLabel = if (isOpenRouter) "OpenRouter" else "Gemini"
-                val model = settings.aiModelName.trim().ifBlank {
+                val requestedModel = settings.aiModelName.trim().ifBlank {
                     if (isOpenRouter) DEFAULT_OPENROUTER_MODEL else DEFAULT_GEMINI_MODEL
                 }
+                val modelLabel = if (answeredModel != requestedModel) {
+                    val cleanRequested = requestedModel.removePrefix("models/").trim()
+                    "$answeredModel، لأن $cleanRequested مشغول دلوقتي"
+                } else {
+                    requestedModel
+                }
                 Result.success(
-                    "تم الاتصال بنجاح عبر $providerLabel ($model) • استجابة تجريبية: ${tasks.firstOrNull()?.title ?: "جاهز"}"
+                    "تم الاتصال بنجاح عبر $providerLabel ($modelLabel) • استجابة تجريبية: ${tasks.firstOrNull()?.title ?: "جاهز"}"
                 )
             },
             onFailure = { err ->
@@ -193,13 +223,31 @@ class AiTaskAssistantService {
         )
     }
 
+    private fun callGeminiWithFallback(
+        apiKey: String,
+        model: String,
+        systemPrompt: String,
+        userText: String
+    ): GeminiResponse = try {
+        GeminiResponse(callGemini(apiKey, model, systemPrompt, userText), model)
+    } catch (e: AiHttpException) {
+        if (shouldFallback(e.status, model)) {
+            GeminiResponse(
+                text = callGemini(apiKey, FALLBACK_GEMINI_MODEL, systemPrompt, userText),
+                modelUsed = FALLBACK_GEMINI_MODEL
+            )
+        } else {
+            throw e
+        }
+    }
+
     private fun callGemini(
         apiKey: String,
         model: String,
         systemPrompt: String,
         userText: String
     ): String {
-        val cleanModel = model.removePrefix("models/").trim()
+        val cleanModel = model.trim().removePrefix("models/").trim()
         val endpoint = "https://generativelanguage.googleapis.com/v1beta/models/$cleanModel:generateContent"
         val payload = JSONObject().apply {
             put(
@@ -409,6 +457,7 @@ private fun friendlyError(e: Throwable): String = when (e) {
         401, 403 -> "مفتاح الخدمة غير صحيح أو غير مفعّل."
         404 -> "اسم النموذج غير صحيح."
         429 -> "تجاوزت حد الاستخدام، جرّب بعد قليل."
+        503 -> "النموذج عليه ضغط دلوقتي، جرّب بعد شوية أو غيّر اسم النموذج."
         else -> "خطأ من الخدمة (${e.status})، جرّب بعد قليل."
     }
     is org.json.JSONException -> "رد غير مفهوم من الخدمة."
