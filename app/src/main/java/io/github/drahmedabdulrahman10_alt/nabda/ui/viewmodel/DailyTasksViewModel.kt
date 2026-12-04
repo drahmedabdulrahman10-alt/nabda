@@ -256,19 +256,20 @@ class DailyTasksViewModel(
         title: String,
         priority: TaskPriority,
         reminderMinuteOfDay: Int? = null,
-        reminderPrayer: String? = null
+        reminderPrayer: String? = null,
+        dayId: String? = null
     ) {
         if (title.isBlank()) return
-        val dayId = _selectedDayId.value
+        val targetDayId = dayId?.takeIf { it.isNotBlank() } ?: _selectedDayId.value
         val prayer = Prayer.fromString(reminderPrayer)
         val effectiveMinute = reminderMinuteOfDay ?: prayer?.let {
-            val taskDate = ArabicCalendarUtils.dateFromDayId(dayId)
+            val taskDate = ArabicCalendarUtils.dateFromDayId(targetDayId)
                 ?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate()
                 ?: LocalDate.now()
             fallbackMinuteAfterPrayer(it, userSettings.value, taskDate)
         }
         viewModelScope.launch {
-            val id = repository.createTask(dayId, title.trim(), priority).getOrElse {
+            val id = repository.createTask(targetDayId, title.trim(), priority).getOrElse {
                 _statusBannerMessage.value = "تعذّر إضافة المهمة"
                 return@launch
             }

@@ -61,17 +61,22 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.TaskPriority
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
+import io.github.drahmedabdulrahman10_alt.nabda.data.repository.LOCAL_USER_ID
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.ReminderChoiceDialog
 import io.github.drahmedabdulrahman10_alt.nabda.util.ArabicCalendarUtils
+import io.github.drahmedabdulrahman10_alt.nabda.util.ParsedQuickAdd
+import io.github.drahmedabdulrahman10_alt.nabda.util.QuickAddParser
 import io.github.drahmedabdulrahman10_alt.nabda.util.fallbackMinuteAfterPrayer
 import io.github.drahmedabdulrahman10_alt.nabda.util.hasPrayerLocation
 import io.github.drahmedabdulrahman10_alt.nabda.util.reminderPrayerLabel
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.Date
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -80,7 +85,7 @@ import kotlinx.coroutines.delay
 @Composable
 internal fun QuickAddBar(
     focusRequest: Int,
-    onAdd: (String, TaskPriority, Int?, String?) -> Unit,
+    onAdd: (String, TaskPriority, Int?, String?, String?) -> Unit,
     onOpenAi: () -> Unit,
     settings: UserSettings = UserSettings(),
     selectedDayId: String = ""
@@ -89,9 +94,12 @@ internal fun QuickAddBar(
     val notifier = LocalNotifier.current
     var text by rememberSaveable { mutableStateOf("") }
     var priority by rememberSaveable { mutableStateOf(TaskPriority.MEDIUM) }
+    var prioritySetByUser by rememberSaveable { mutableStateOf(false) }
     var reminder by rememberSaveable { mutableStateOf<Int?>(null) }
     var reminderPrayer by rememberSaveable { mutableStateOf<String?>(null) }
+    var useSmartParse by rememberSaveable { mutableStateOf(true) }
     var showReminderChooser by remember { mutableStateOf(false) }
+    val parsed = remember(text) { QuickAddParser.parse(text, LocalDate.now()) }
     val focusRequester = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     LaunchedEffect(focusRequest) {
@@ -99,15 +107,6 @@ internal fun QuickAddBar(
             delay(150)
             focusRequester.requestFocus()
             keyboard?.show()
-        }
-    }
-    val submit = {
-        if (text.isNotBlank()) {
-            onAdd(text, priority, reminder, reminderPrayer)
-            text = ""
-            priority = TaskPriority.MEDIUM
-            reminder = null
-            reminderPrayer = null
         }
     }
     // Dictation through Android's own speech screen: no permission and no AI key needed.
@@ -122,6 +121,52 @@ internal fun QuickAddBar(
     val requestNotificationPermissionIfNeeded = {
         if (!NabdaNotificationEngine.hasNotificationPermission(context) && android.os.Build.VERSION.SDK_INT >= 33) {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    val submit = {
+        if (text.isNotBlank()) {
+            val applyParsed = useSmartParse && parsed.understood
+            val effectiveTitle = if (applyParsed) parsed.title else text
+            val effectivePriority = if (applyParsed && !prioritySetByUser && parsed.highPriority) {
+                TaskPriority.HIGH
+            } else {
+                priority
+            }
+            val manualReminder = reminder != null || reminderPrayer != null
+            val effectiveReminder = if (manualReminder) {
+                reminder
+            } else if (applyParsed) {
+                parsed.reminderMinute
+            } else {
+                null
+            }
+            val effectiveReminderPrayer = if (manualReminder) {
+                reminderPrayer
+            } else if (applyParsed) {
+                parsed.reminderPrayer?.name
+            } else {
+                null
+            }
+            val parsedDayOffset = if (applyParsed) parsed.dayOffset else null
+            val targetDate = parsedDayOffset?.let { ArabicCalendarUtils.addDays(Date(), it) }
+            val targetDayId = targetDate?.let { ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, it) }
+
+            if (!manualReminder && (effectiveReminder != null || effectiveReminderPrayer != null)) {
+                requestNotificationPermissionIfNeeded()
+            }
+
+            onAdd(effectiveTitle, effectivePriority, effectiveReminder, effectiveReminderPrayer, targetDayId)
+
+            if (parsedDayOffset != null && targetDate != null && targetDayId != null && targetDayId != selectedDayId) {
+                notifier.show(addedToDayMessage(parsedDayOffset, targetDate))
+            }
+
+            text = ""
+            priority = TaskPriority.MEDIUM
+            prioritySetByUser = false
+            reminder = null
+            reminderPrayer = null
+            useSmartParse = true
         }
     }
     val pickClockTime = {
@@ -168,6 +213,18 @@ internal fun QuickAddBar(
                         .horizontalScroll(rememberScrollState())
                         .padding(bottom = 4.dp)
                 ) {
+                    if (parsed.understood) {
+                        FilterChip(
+                            selected = useSmartParse,
+                            onClick = { useSmartParse = !useSmartParse },
+                            label = {
+                                Text(
+                                    text = formatParsedChipLabel(parsed),
+                                    textDecoration = if (useSmartParse) TextDecoration.None else TextDecoration.LineThrough
+                                )
+                            }
+                        )
+                    }
                     val hasReminder = reminder != null || reminderPrayerLabel(reminderPrayer) != null
                     val reminderChipText = reminderPrayerLabel(reminderPrayer)?.let { "تذكير $it ✕" }
                         ?: reminder?.let { "تذكير ${formatClock(it)} ✕" }
@@ -194,7 +251,10 @@ internal fun QuickAddBar(
                     for (option in listOf(TaskPriority.HIGH, TaskPriority.MEDIUM, TaskPriority.LOW)) {
                         FilterChip(
                             selected = priority == option,
-                            onClick = { priority = option },
+                            onClick = {
+                                priority = option
+                                prioritySetByUser = true
+                            },
                             label = { Text(option.labelAr) },
                             leadingIcon = {
                                 Box(
@@ -210,7 +270,11 @@ internal fun QuickAddBar(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextField(
                     value = text,
-                    onValueChange = { text = it.take(300) },
+                    onValueChange = {
+                        val next = it.take(300)
+                        if (next.isBlank()) useSmartParse = true
+                        text = next
+                    },
                     placeholder = { Text("أضف مهمة…") },
                     singleLine = true,
                     shape = RoundedCornerShape(26.dp),
@@ -231,7 +295,10 @@ internal fun QuickAddBar(
                                 modifier = Modifier
                                     .padding(start = 6.dp)
                                     .clip(RoundedCornerShape(50))
-                                    .clickable { priority = priority.next() }
+                                    .clickable {
+                                        priority = priority.next()
+                                        prioritySetByUser = true
+                                    }
                                     .heightIn(min = 40.dp)
                                     .padding(horizontal = 8.dp)
                                     .semantics { contentDescription = "الأولوية: ${priority.labelAr}" }
@@ -324,6 +391,36 @@ internal fun FocusBanner(state: io.github.drahmedabdulrahman10_alt.nabda.focus.F
             )
         }
     }
+}
+
+private fun formatParsedChipLabel(parsed: ParsedQuickAdd): String {
+    val parts = buildList {
+        parsed.dayOffset?.let { offset ->
+            add(
+                when (offset) {
+                    0 -> "النهارده"
+                    1 -> "بكرة"
+                    2 -> "بعد بكرة"
+                    else -> ArabicCalendarUtils.formatDayAndMonthArabic(
+                        ArabicCalendarUtils.addDays(Date(), offset)
+                    )
+                }
+            )
+        }
+        when {
+            parsed.reminderMinute != null -> add(formatClock(parsed.reminderMinute))
+            parsed.reminderPrayer != null -> add(reminderPrayerLabel(parsed.reminderPrayer))
+        }
+        if (parsed.highPriority) add(TaskPriority.HIGH.labelAr)
+    }
+    return "فهمت: ${parts.joinToString(" · ")}"
+}
+
+private fun addedToDayMessage(dayOffset: Int, targetDate: Date): String = when (dayOffset) {
+    0 -> "اتضافت ليوم النهارده"
+    1 -> "اتضافت ليوم بكرة"
+    2 -> "اتضافت ليوم بعد بكرة"
+    else -> "اتضافت ليوم ${ArabicCalendarUtils.formatDayAndMonthArabic(targetDate).substringBefore(' ')}"
 }
 
 private fun TaskPriority.next(): TaskPriority = when (this) {
