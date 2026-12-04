@@ -75,7 +75,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -90,6 +90,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.BuiltInSounds
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
+import io.github.drahmedabdulrahman10_alt.nabda.ui.components.readText
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.TimeButton
 import io.github.drahmedabdulrahman10_alt.nabda.ui.theme.AppTheme
 import io.github.drahmedabdulrahman10_alt.nabda.util.AsrMadhab
@@ -1450,7 +1451,8 @@ internal fun AiSection(
     onChange: (UserSettings) -> Unit,
     onTestConnection: () -> Unit
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     var showApiKey by remember { mutableStateOf(false) }
     val isOpenRouter = draft.normalizedProvider() == AiTaskAssistantService.PROVIDER_OPENROUTER
     val activeApiKey = if (isOpenRouter) draft.openRouterApiKey else draft.geminiApiKey
@@ -1570,15 +1572,17 @@ internal fun AiSection(
                 }
                 IconButton(
                     onClick = {
-                        val clipText = clipboardManager.getText()?.text?.trim().orEmpty()
-                        if (clipText.isNotEmpty()) {
-                            onChange(
-                                if (isOpenRouter) {
-                                    draft.copy(openRouterApiKey = clipText)
-                                } else {
-                                    draft.copy(geminiApiKey = clipText)
-                                }
-                            )
+                        scope.launch {
+                            val clipText = clipboard.readText()?.trim().orEmpty()
+                            if (clipText.isNotEmpty()) {
+                                onChange(
+                                    if (isOpenRouter) {
+                                        draft.copy(openRouterApiKey = clipText)
+                                    } else {
+                                        draft.copy(geminiApiKey = clipText)
+                                    }
+                                )
+                            }
                         }
                     },
                     modifier = Modifier.testTag("paste_api_key_btn")

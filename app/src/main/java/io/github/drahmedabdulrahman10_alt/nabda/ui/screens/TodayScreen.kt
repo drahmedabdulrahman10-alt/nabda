@@ -416,7 +416,7 @@ fun TodayScreen(
         TaskSheetHost(task, viewModel) { editingTask = null }
     }
 
-    if (showOverdue && data != null) {
+    if (showOverdue) {
         OverdueSheet(tasks = data.overdueTasks, viewModel = viewModel, onDismiss = { showOverdue = false })
     }
 
@@ -836,20 +836,22 @@ private fun TaskRow(
     // The swipe state keeps its first callback, so read the latest actions (and task) through these.
     val currentDelete by rememberUpdatedState(onDelete)
     val currentPostpone by rememberUpdatedState(onPostpone)
-    val swipeState = rememberSwipeToDismissBoxState(
-        confirmValueChange = { value ->
+    val swipeState = rememberSwipeToDismissBoxState()
+    // Kept stable: the box runs this again whenever the callback itself changes.
+    val onDismiss = remember {
+        { value: SwipeToDismissBoxValue ->
             when (value) {
                 SwipeToDismissBoxValue.StartToEnd -> currentPostpone()
                 SwipeToDismissBoxValue.EndToStart -> currentDelete()
                 SwipeToDismissBoxValue.Settled -> Unit
             }
-            value != SwipeToDismissBoxValue.Settled
         }
-    )
+    }
     SwipeToDismissBox(
         state = swipeState,
         enableDismissFromStartToEnd = swipeEnabled,
         enableDismissFromEndToStart = swipeEnabled,
+        onDismiss = onDismiss,
         modifier = modifier.then(dragModifier).padding(vertical = 3.dp),
         backgroundContent = {
             val toEnd = swipeState.dismissDirection == SwipeToDismissBoxValue.StartToEnd

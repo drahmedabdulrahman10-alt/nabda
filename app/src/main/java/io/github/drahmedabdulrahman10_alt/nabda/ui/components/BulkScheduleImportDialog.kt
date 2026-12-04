@@ -40,16 +40,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.BulkScheduleJsonImporter
+import kotlinx.coroutines.launch
 
 /**
  * Dialog enabling users to:
@@ -65,7 +66,8 @@ fun BulkScheduleImportDialog(
     onClearError: () -> Unit,
     onImportJson: (String) -> Unit
 ) {
-    val clipboardManager = LocalClipboardManager.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     var userGoalHint by rememberSaveable { mutableStateOf("") }
     var jsonInput by rememberSaveable { mutableStateOf("") }
     var copyFeedback by remember { mutableStateOf<String?>(null) }
@@ -155,7 +157,7 @@ fun BulkScheduleImportDialog(
                             Button(
                                 onClick = {
                                     val promptText = BulkScheduleJsonImporter.buildExternalAiPrompt(userGoalHint)
-                                    clipboardManager.setText(AnnotatedString(promptText))
+                                    scope.launch { clipboard.writeText(promptText) }
                                     copyFeedback = "تم نسخ الطلب. الصقه الآن في المساعد الذي تستخدمه."
                                 },
                                 modifier = Modifier
@@ -227,10 +229,12 @@ fun BulkScheduleImportDialog(
                 ) {
                     FilledTonalButton(
                         onClick = {
-                            val clip = clipboardManager.getText()?.text?.trim().orEmpty()
-                            if (clip.isNotEmpty()) {
-                                jsonInput = clip
-                                onClearError()
+                            scope.launch {
+                                val clip = clipboard.readText()?.trim().orEmpty()
+                                if (clip.isNotEmpty()) {
+                                    jsonInput = clip
+                                    onClearError()
+                                }
                             }
                         },
                         enabled = !isImporting,
