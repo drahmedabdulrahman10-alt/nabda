@@ -13,6 +13,7 @@ import android.content.Intent
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.Build
+import android.os.SystemClock
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
@@ -62,6 +63,11 @@ class TodayWidgetProvider : AppWidgetProvider() {
             return
         }
         val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return
+        // A ticked row moves down and the next task slides into its place, so a quick second tap
+        // would tick a task the user never aimed at. Taps closer together than this are dropped.
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastTapAt < TAP_GAP_MS) return
+        lastTapAt = now
         val appContext = context.applicationContext
         runAsync {
             val repository = RepositoryModule.provideNabdaRepository(appContext)
@@ -104,6 +110,8 @@ class TodayWidgetProvider : AppWidgetProvider() {
         private const val ACTION_TOGGLE_FIXED = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_TOGGLE_FIXED"
         private const val EXTRA_TASK_ID = "task_id"
         private const val EXTRA_DONE = "done"
+        private const val TAP_GAP_MS = 800L
+        @Volatile private var lastTapAt = 0L
         private const val ACTION_MIDNIGHT = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_MIDNIGHT"
         private const val REQUEST_MIDNIGHT = 4001
 
