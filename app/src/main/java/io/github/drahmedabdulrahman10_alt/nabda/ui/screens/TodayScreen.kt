@@ -49,6 +49,9 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.DeleteOutline
@@ -243,7 +246,8 @@ fun TodayScreen(
                         viewModel.markRotatingContactDone(contact)
                         notifier.show("تقبّل الله صلتك لـ «${contact.name}»") { viewModel.restoreContact(contact) }
                     },
-                    onTogglePinned = { viewModel.togglePinnedContact(it.contact, it.isCompletedOnSelectedDay) }
+                    onTogglePinned = { viewModel.togglePinnedContact(it.contact, it.isCompletedOnSelectedDay) },
+                    onPinnedContacted = { viewModel.markPinnedContactedToday(it.contact) }
                 )
             }
             if (data.overdueTasks.isNotEmpty()) {
@@ -557,7 +561,8 @@ private fun RemindersBlock(
     pinnedContacts: List<PinnedContactStatusUi>,
     whatsAppMessage: String,
     onContactDone: (Contact) -> Unit,
-    onTogglePinned: (PinnedContactStatusUi) -> Unit
+    onTogglePinned: (PinnedContactStatusUi) -> Unit,
+    onPinnedContacted: (PinnedContactStatusUi) -> Unit
 ) {
     val context = LocalContext.current
     val notifier = LocalNotifier.current
@@ -662,29 +667,92 @@ private fun RemindersBlock(
                 }
             }
             if (pinnedContacts.isNotEmpty()) {
-                if (suggestedContact != null) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 12.dp)
-                ) {
-                    for (item in pinnedContacts) {
-                        FilterChip(
-                            selected = item.isCompletedOnSelectedDay,
-                            onClick = { onTogglePinned(item) },
-                            label = { Text(item.contact.name) },
-                            leadingIcon = {
-                                Icon(
-                                    if (item.isCompletedOnSelectedDay) Icons.Default.Check else Icons.Default.Favorite,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(FilterChipDefaults.IconSize)
-                                )
-                            }
-                        )
+                for ((index, item) in pinnedContacts.withIndex()) {
+                    if (index > 0 || suggestedContact != null) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
+                    PinnedContactRow(
+                        item = item,
+                        whatsAppMessage = whatsAppMessage,
+                        onContacted = { onPinnedContacted(item) },
+                        onToggle = { onTogglePinned(item) }
+                    )
                 }
             }
         }
     }
+    }
+}
+
+/** A pinned relative: call and WhatsApp right here (either counts as keeping in touch today), and a ✓. */
+@Composable
+private fun PinnedContactRow(
+    item: PinnedContactStatusUi,
+    whatsAppMessage: String,
+    onContacted: () -> Unit,
+    onToggle: () -> Unit
+) {
+    val context = LocalContext.current
+    val notifier = LocalNotifier.current
+    val contact = item.contact
+    val done = item.isCompletedOnSelectedDay
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 12.dp, end = 4.dp)
+    ) {
+        Icon(
+            Icons.Default.PushPin,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = contact.name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (done) {
+                Text(
+                    text = "وصلته النهارده",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+        // Marked only when the dialer or WhatsApp actually opened.
+        IconButton(onClick = {
+            if (launchPhoneDialer(context, contact.phone)) onContacted()
+            else notifier.show("مفيش تطبيق اتصال على الموبايل")
+        }) {
+            Icon(Icons.Default.Call, contentDescription = "اتصال بـ ${contact.name}", tint = MaterialTheme.colorScheme.primary)
+        }
+        IconButton(onClick = {
+            if (launchWhatsAppChat(context, contact.phone, contact.name, whatsAppMessage)) onContacted()
+            else notifier.show("واتساب مش متسطّب")
+        }) {
+            Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = "واتساب ${contact.name}")
+        }
+        IconButton(onClick = onToggle) {
+            if (done) {
+                Icon(
+                    Icons.Default.CheckCircle,
+                    contentDescription = "وصلته — لمسة تلغي",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.Circle,
+                    contentDescription = "علّم إنك وصلته",
+                    tint = MaterialTheme.colorScheme.outline
+                )
+            }
+        }
     }
 }
 

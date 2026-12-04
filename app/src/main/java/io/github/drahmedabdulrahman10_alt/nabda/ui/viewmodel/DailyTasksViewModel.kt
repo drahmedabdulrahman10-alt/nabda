@@ -354,6 +354,15 @@ class DailyTasksViewModel(
         }
     }
 
+    /** Calling or messaging a pinned relative counts for today, whichever day is on screen. */
+    fun markPinnedContactedToday(contact: Contact) {
+        val dayId = todayId.value
+        viewModelScope.launch {
+            // Not done yet: insert (it replaces, so a second call the same day changes nothing).
+            repository.togglePinnedContactCompletion(contact.id, dayId, currentlyCompleted = false)
+        }
+    }
+
     // --- Quotes ---
 
     fun addQuote(text: String, author: String?) {

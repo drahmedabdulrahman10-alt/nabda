@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -153,27 +154,11 @@ fun ContactsScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = contact.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    if (contact.isPinned) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Icon(
-                                            imageVector = Icons.Default.PushPin,
-                                            contentDescription = "تثبيت يومي",
-                                            tint = MaterialTheme.colorScheme.secondary,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "مثبّت يومياً",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.secondary
-                                        )
-                                    }
-                                }
+                                Text(
+                                    text = contact.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold
+                                )
                                 if (!contact.isActive) {
                                     Text(
                                         text = "موقوف مؤقتًا",
@@ -188,6 +173,22 @@ fun ContactsScreen(
                                 )
                             }
 
+                            // Filled pin = shown on «اليوم» every day; one tap pins or unpins.
+                            IconButton(onClick = {
+                                val pinned = !contact.isPinned
+                                viewModel.updateContact(contact.copy(isPinned = pinned))
+                                notifier.show(
+                                    if (pinned) "«${contact.name}» بقى يظهر كل يوم"
+                                    else "«${contact.name}» مش هيظهر كل يوم"
+                                )
+                            }) {
+                                Icon(
+                                    imageVector = if (contact.isPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin,
+                                    contentDescription = if (contact.isPinned) "مثبّت كل يوم — لمسة تشيله" else "ثبّته كل يوم",
+                                    tint = if (contact.isPinned) MaterialTheme.colorScheme.primary
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                             IconButton(onClick = {
                                 if (!launchPhoneDialer(context, contact.phone)) {
                                     notifier.show("مفيش تطبيق اتصال على الموبايل")
