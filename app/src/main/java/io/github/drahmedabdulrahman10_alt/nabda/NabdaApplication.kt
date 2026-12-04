@@ -1,6 +1,7 @@
 package io.github.drahmedabdulrahman10_alt.nabda
 
 import android.app.Application
+import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupManager
 import io.github.drahmedabdulrahman10_alt.nabda.focus.FocusTimer
 import io.github.drahmedabdulrahman10_alt.nabda.di.RepositoryModule
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaChannels
@@ -80,6 +81,12 @@ class NabdaApplication : Application() {
                 delay(500)
                 TodayWidgetProvider.update(this@NabdaApplication)
             }
+        }
+        // A due automatic backup runs a little after start-up so it never slows the first screen.
+        scope.launch {
+            delay(5_000)
+            BackupManager.armSchedule(this@NabdaApplication)
+            BackupManager.runIfDue(this@NabdaApplication)
         }
     }
 }

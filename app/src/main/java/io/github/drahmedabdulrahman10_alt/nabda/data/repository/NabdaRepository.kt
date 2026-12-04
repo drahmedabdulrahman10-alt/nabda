@@ -8,6 +8,10 @@ import io.github.drahmedabdulrahman10_alt.nabda.data.ai.ScheduleImportSummary
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.ScheduledDayDto
 import io.github.drahmedabdulrahman10_alt.nabda.data.local.NabdaDatabase
 import io.github.drahmedabdulrahman10_alt.nabda.data.local.SettingsJson
+import io.github.drahmedabdulrahman10_alt.nabda.data.local.dumpAll
+import io.github.drahmedabdulrahman10_alt.nabda.data.local.replaceAll
+import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupData
+import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupJson
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
@@ -124,6 +128,11 @@ interface NabdaRepository {
     /** Puts a goal step on a day as a task linked to it (or moves the step's open task there). */
     suspend fun sendMilestoneToDay(goalId: String, milestoneId: String, date: Date): Result<String>
     suspend fun updateTaskPomodoro(taskId: String, planned: Int, done: Int): Result<Unit>
+
+    /** A copy of every table, for a backup file (AI keys left out). */
+    suspend fun exportBackup(): Result<BackupData>
+    /** Replaces all data with [data] and refreshes every screen; keeps this phone's AI keys. */
+    suspend fun restoreBackup(data: BackupData): Result<Unit>
 }
 
 /**
@@ -272,6 +281,23 @@ class LocalNabdaRepository(context: Context) : NabdaRepository {
     }
 
     private fun newId(prefix: String) = "${prefix}_${UUID.randomUUID().toString().replace("-", "")}"
+
+    // --- Backup ---
+
+    override suspend fun exportBackup(): Result<BackupData> = write { db ->
+        BackupData(
+            formatVersion = BackupJson.FORMAT_VERSION,
+            dbVersion = db.version,
+            createdAt = System.currentTimeMillis(),
+            tables = dumpAll(db)
+        )
+    }
+
+    override suspend fun restoreBackup(data: BackupData): Result<Unit> = write { db ->
+        replaceAll(db, data.tables)
+        // Read everything again so every screen shows the restored data at once.
+        loadAll()
+    }
 
     // --- Observation ---
 

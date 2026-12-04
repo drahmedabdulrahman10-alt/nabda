@@ -1,5 +1,6 @@
 package io.github.drahmedabdulrahman10_alt.nabda.widget
 
+import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupManager
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
 import java.util.Calendar
 import io.github.drahmedabdulrahman10_alt.nabda.util.tasksLabel
@@ -53,8 +54,11 @@ class TodayWidgetProvider : AppWidgetProvider() {
         if (intent.action == ACTION_MIDNIGHT) {
             val appContext = context.applicationContext
             runAsync {
+                // update() only re-arms this alarm while a widget is placed; automatic backups need it too.
+                if (BackupManager.isAutoOn(appContext)) scheduleMidnight(appContext)
                 update(appContext)
                 NabdaNotificationEngine.rescheduleAll(appContext)
+                BackupManager.runIfDue(appContext)
             }
             return
         }
@@ -115,7 +119,7 @@ class TodayWidgetProvider : AppWidgetProvider() {
         private const val ACTION_MIDNIGHT = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_WIDGET_MIDNIGHT"
         private const val REQUEST_MIDNIGHT = 4001
 
-        /** Redraws the widget just after midnight, so it never shows yesterday's tasks for long. */
+        /** Redraws the widget and runs due backups just after midnight, so it never shows yesterday's tasks for long. */
         internal fun scheduleMidnight(context: Context) {
             val next = Calendar.getInstance().apply {
                 add(Calendar.DAY_OF_YEAR, 1)

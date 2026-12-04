@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.drahmedabdulrahman10_alt.nabda.backup.BackupManager
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
 import io.github.drahmedabdulrahman10_alt.nabda.notifications.NabdaNotificationEngine
@@ -64,7 +65,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.util.formatClock
 import kotlinx.coroutines.delay
 
 /**
- * User Settings, Worship, Reminders, Sounds, Appearance & Optional AI Assistant (`SettingsScreen`).
+ * User Settings, Worship, Reminders, Sounds, Appearance, Optional AI Assistant & Backup (`SettingsScreen`).
  */
 @Composable
 fun SettingsScreen(
@@ -137,6 +138,7 @@ fun SettingsScreen(
             var soundsOpen by rememberSaveable { mutableStateOf(false) }
             var appearanceOpen by rememberSaveable { mutableStateOf(false) }
             var aiOpen by rememberSaveable { mutableStateOf(false) }
+            var backupOpen by rememberSaveable { mutableStateOf(false) }
 
             LazyColumn(
                 modifier = modifier
@@ -247,6 +249,21 @@ fun SettingsScreen(
                             onChange = { draft = it },
                             onTestConnection = { viewModel.testAiConnection(draft) }
                         )
+                    }
+                }
+
+                // 6. Backup ("النسخ الاحتياطي"): per-phone state, kept out of UserSettings.
+                item {
+                    val backupRevision by BackupManager.revision.collectAsStateWithLifecycle()
+                    val lastBackupAt = remember(backupRevision) { BackupManager.lastBackupAt(context) }
+                    SettingsAccordionCard(
+                        title = "النسخ الاحتياطي",
+                        summary = backupSummary(lastBackupAt),
+                        expanded = backupOpen,
+                        onToggle = { backupOpen = !backupOpen }
+                    ) {
+                        // The restored settings replace the draft, or leaving the screen would save the old one back.
+                        BackupSection(onRestored = { restored -> draft = restored })
                     }
                 }
             }
