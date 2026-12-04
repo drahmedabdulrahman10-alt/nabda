@@ -65,6 +65,7 @@ object NabdaChannels {
 
     private const val PREFS = "nabda_sound"
     private const val KEY_MODE = "mode"
+    private const val KEY_CHANNELS = "channels_made"
     private val VIBRATION = longArrayOf(0, 250, 150, 250)
 
     // Channels from before each kind had its own sound.
@@ -120,7 +121,9 @@ object NabdaChannels {
 
     /** Copies the sound choices from the settings, where the user changes them, and updates the channels. */
     fun syncFromSettings(context: Context, s: UserSettings) {
-        val edit = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val before = prefs.all
+        val edit = prefs.edit()
             .putBoolean(Kind.QUOTES.name, s.loudQuotes)
             .putBoolean(Kind.CONTACTS.name, s.loudContacts)
             .putBoolean(Kind.HABITS.name, s.loudHabits)
@@ -135,10 +138,28 @@ object NabdaChannels {
             .putBoolean(Kind.PRAYER_STATUS.name, false)
             .putString(KEY_MODE, s.soundMode)
         choosable.forEach { kind -> edit.putString("sound_${kind.name}", s.customSounds[kind.name].orEmpty()) }
-        edit.commit()
+        // Every start of the app (an alarm, a widget tap) comes through here: write only a real change.
+        if (!soundPrefsMatch(before, s)) edit.commit()
         ensureCreated(context)
     }
 
+    private fun soundPrefsMatch(stored: Map<String, *>, s: UserSettings): Boolean {
+        val loud = mapOf(
+            Kind.QUOTES to s.loudQuotes, Kind.CONTACTS to s.loudContacts, Kind.HABITS to s.loudHabits,
+            Kind.FIXED_TASKS to s.loudTasks, Kind.TASKS to s.loudTasks, Kind.FOCUS_END to s.loudFocus,
+            Kind.BREAK_END to s.loudFocus, Kind.PRAYER to s.loudPrayer, Kind.PRAYER_FAJR to s.loudPrayer,
+            Kind.SALAWAT to s.loudSalawat, Kind.AZKAR to s.loudPrayer, Kind.PRAYER_STATUS to false
+        )
+        return loud.all { (kind, value) -> stored[kind.name] == value } &&
+            stored[KEY_MODE] == s.soundMode &&
+            choosable.all { kind -> stored["sound_${kind.name}"] == s.customSounds[kind.name].orEmpty() }
+    }
+
+    /**
+     * Makes the channels match the sound choices. Talking to the system about ~23 channels is the
+     * slow part, so it is skipped when the channels were already made from the same choices
+     * (remembered as a signature in prefs) and they are still there.
+     */
     fun ensureCreated(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         val wanted = Kind.entries.flatMap { kind ->
@@ -174,11 +195,22 @@ object NabdaChannels {
                 }
             }
         }
+        val signature = wanted.joinToString(";") { c ->
+            "${c.id}|${c.name}|${c.importance}|${c.sound}|${c.audioAttributes?.usage}|${c.shouldVibrate()}"
+        }
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_CHANNELS, null) == signature &&
+            manager.getNotificationChannel(wanted.first().id) != null
+        ) {
+            created.set(true)
+            return
+        }
         val wantedIds = wanted.mapTo(HashSet()) { it.id }
         // Remove channels of an earlier sound choice (and the very first single-sound ones).
         obsoleteChannelIds(manager.notificationChannels.map { it.id }, wantedIds)
             .forEach { manager.deleteNotificationChannel(it) }
         manager.createNotificationChannels(wanted)
+        prefs.edit().putString(KEY_CHANNELS, signature).apply()
         created.set(true)
     }
 

@@ -71,7 +71,7 @@ class NabdaApplication : Application() {
                     .distinctUntilChanged()
             ) { _, _, _ -> }.collectLatest {
                 delay(500)
-                NabdaNotificationEngine.rescheduleAll(this@NabdaApplication)
+                NabdaNotificationEngine.rescheduleIfChanged(this@NabdaApplication)
             }
         }
         // The widget shows today's tasks and daily tasks, and takes its colour from the settings.

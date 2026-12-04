@@ -20,6 +20,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import io.github.drahmedabdulrahman10_alt.nabda.MainActivity
 import io.github.drahmedabdulrahman10_alt.nabda.R
+import android.os.SystemClock
+import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.FixedTask
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.NabdaDefaults
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.UserSettings
@@ -354,8 +356,44 @@ object NabdaNotificationEngine {
 
     private val rescheduleLock = Mutex()
 
+    /** What the alarms are worked out from (plain tasks count only while they have an open reminder). */
+    private data class RescheduleInputs(
+        val settings: UserSettings,
+        val fixedTasks: List<FixedTask>,
+        val reminders: Set<Triple<String, String, Int?>>
+    )
+
+    private fun inputsOf(settings: UserSettings, fixedTasks: List<FixedTask>, tasks: List<DailyTask>) =
+        RescheduleInputs(
+            settings,
+            fixedTasks,
+            tasks.filter { !it.isCompleted && it.reminderMinuteOfDay != null }
+                .mapTo(HashSet()) { Triple(it.id, it.dayId, it.reminderMinuteOfDay) }
+        )
+
+    @Volatile private var lastInputs: RescheduleInputs? = null
+    @Volatile private var lastRunAt = 0L
+
     /** Sets (or cancels) every reminder alarm to match the current settings and daily tasks. */
-    suspend fun rescheduleAll(context: Context) = rescheduleLock.withLock {
+    suspend fun rescheduleAll(context: Context) = rescheduleLock.withLock { rescheduleLocked(context) }
+
+    /**
+     * For the app's watch on the data: does nothing when a run under a minute ago already used this
+     * same data. An alarm that starts the app sets the alarms itself, and the watch's first look at
+     * the data right after must not do it all again. Any real change to the data still runs.
+     */
+    suspend fun rescheduleIfChanged(context: Context) = rescheduleLock.withLock {
+        val repository = RepositoryModule.provideNabdaRepository(context)
+        val inputs = inputsOf(
+            repository.observeUserSettings().first() ?: UserSettings(),
+            repository.observeFixedTasks().first(),
+            repository.observeTasks().first()
+        )
+        if (inputs == lastInputs && SystemClock.elapsedRealtime() - lastRunAt < 60_000L) return@withLock
+        rescheduleLocked(context)
+    }
+
+    private suspend fun rescheduleLocked(context: Context) {
         val repository = RepositoryModule.provideNabdaRepository(context)
         val settings = repository.observeUserSettings().first() ?: UserSettings()
         val fixedTasks = repository.observeFixedTasks().first()
@@ -464,6 +502,8 @@ object NabdaNotificationEngine {
         reschedulePrayersAndAzkar(context, settings, prefs, alarmManager, now)
         rescheduleSalawat(context, settings, prefs, alarmManager, now)
         PrayerStatusNotification.refresh(context, settings)
+        lastInputs = inputsOf(settings, fixedTasks, allTasks)
+        lastRunAt = SystemClock.elapsedRealtime()
     }
 
     private fun reschedulePrayersAndAzkar(
