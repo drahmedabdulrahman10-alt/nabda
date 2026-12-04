@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "Nabda"
 
 include(":app")
+include(":baselineprofile")

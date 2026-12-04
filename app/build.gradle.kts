@@ -1,6 +1,7 @@
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
+  alias(libs.plugins.androidx.baselineprofile)
 }
 
 android {
@@ -64,6 +65,15 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.kotlinx.coroutines.android)
+  // Installs the start-up profile shipped in the APK, so the first runs after an install or update are fast.
+  implementation(libs.androidx.profileinstaller)
+  baselineProfile(project(":baselineprofile"))
   testImplementation(libs.junit)
   testImplementation(libs.org.json)
+}
+
+// The start-up profile is made on a phone with :baselineprofile (see baselineprofile/README.md) and kept
+// in the repo; normal builds only package it.
+baselineProfile {
+  automaticGenerationDuringBuild = false
 }
