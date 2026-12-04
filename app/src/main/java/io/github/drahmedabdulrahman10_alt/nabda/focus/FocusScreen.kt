@@ -56,6 +56,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTask
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
 /**
@@ -164,12 +167,20 @@ private fun PlanSessions(task: DailyTask, otherRunning: FocusState?, onStart: (I
 private fun Running(s: FocusState) {
     val context = LocalContext.current
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(s) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(s, lifecycleOwner) {
         now = System.currentTimeMillis()
-        // Only a running phase counts down; paused or waiting shows a fixed time.
-        while (s.endsAt != 0L) {
-            delay(250)
-            now = System.currentTimeMillis()
+        // Only a running phase counts down; paused or waiting shows a fixed time. The clock shows
+        // whole seconds, so wake once a second, just as the shown second changes, and only while
+        // the screen can be seen.
+        if (s.endsAt == 0L) return@LaunchedEffect
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                val left = s.remaining(now)
+                if (left <= 0L) break
+                delay(nextSecondDelay(left))
+            }
         }
     }
     val remaining = s.remaining(now)
@@ -277,3 +288,6 @@ private fun MinutesRow(label: String, value: Int, min: Int, max: Int, step: Int,
         }
     }
 }
+
+/** Milliseconds until the whole seconds left of [remainingMillis] next go down (1..1000). */
+internal fun nextSecondDelay(remainingMillis: Long): Long = remainingMillis % 1000 + 1
