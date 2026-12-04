@@ -89,6 +89,7 @@ import io.github.drahmedabdulrahman10_alt.nabda.ui.components.LocalNotifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.components.Notifier
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.ContactsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.FixedTasksScreen
+import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.FocusPickDialog
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.GoalsScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.QuotesScreen
 import io.github.drahmedabdulrahman10_alt.nabda.ui.screens.SettingsScreen
@@ -117,6 +118,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** Screens of the app. The first four are the bottom tabs; the rest open from "المزيد". */
@@ -143,31 +145,51 @@ private val bottomTabs = listOf(
 class MainActivity : ComponentActivity() {
     // Bumped each time the widget's + button opens the app, so the quick-add field gets focus.
     private var quickAddRequest by mutableIntStateOf(0)
+    // Bumped by the tomorrow launcher shortcut so "اليوم" opens on tomorrow's tasks.
+    private var tomorrowRequest by mutableIntStateOf(0)
+    // Bumped by the start-focus launcher shortcut when no focus session is already running.
+    private var focusPickRequest by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         if (savedInstanceState == null && intent?.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
+        if (savedInstanceState == null && intent?.action == ACTION_TOMORROW) tomorrowRequest++
         val openFocus = savedInstanceState == null && intent?.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false) == true
+        val startFocus = savedInstanceState == null && intent?.action == ACTION_START_FOCUS
         // The saved focus session is read off the main thread; open its screen once it is in.
         lifecycleScope.launch {
             withContext(Dispatchers.IO) { FocusTimer.load(applicationContext) }
             if (openFocus) FocusTimer.openScreen(null)
+            if (startFocus) handleStartFocus()
         }
         if (savedInstanceState == null) openAzkarFrom(intent)
-        setContent { NabdaApp(quickAddRequest) }
+        setContent { NabdaApp(quickAddRequest, tomorrowRequest, focusPickRequest) }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.getBooleanExtra(FocusTimer.EXTRA_OPEN_FOCUS, false)) FocusTimer.openScreen(null)
         if (intent.action == TodayWidgetProvider.ACTION_QUICK_ADD) quickAddRequest++
+        if (intent.action == ACTION_TOMORROW) tomorrowRequest++
+        if (intent.action == ACTION_START_FOCUS) handleStartFocus()
         openAzkarFrom(intent)
+    }
+
+    /** Resumes the running focus session, or asks which of today's tasks to focus on. */
+    private fun handleStartFocus() {
+        if (FocusTimer.state.value != null) FocusTimer.openScreen(null)
+        else focusPickRequest++
     }
 
     /** The azkar notification opens its azkar. */
     private fun openAzkarFrom(intent: Intent?) {
         AzkarKind.fromId(intent?.getStringExtra(AzkarNav.EXTRA_OPEN_AZKAR))?.let { AzkarNav.open(it.tab()) }
+    }
+
+    companion object {
+        const val ACTION_START_FOCUS = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_START_FOCUS"
+        const val ACTION_TOMORROW = "io.github.drahmedabdulrahman10_alt.nabda.ACTION_TOMORROW"
     }
 }
 
@@ -182,7 +204,11 @@ private inline fun <reified VM : androidx.lifecycle.ViewModel> nabdaViewModel(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NabdaApp(quickAddRequest: Int = 0) {
+fun NabdaApp(
+    quickAddRequest: Int = 0,
+    tomorrowRequest: Int = 0,
+    focusPickRequest: Int = 0
+) {
     val context = LocalContext.current
     val repository = remember { RepositoryModule.provideNabdaRepository(context.applicationContext) }
     // The last look is remembered in plain prefs so a cold start opens straight in it, without a
@@ -214,11 +240,20 @@ fun NabdaApp(quickAddRequest: Int = 0) {
     val notifier = remember { Notifier(snackbarHostState, scope) }
 
     val dailyViewModel = nabdaViewModel { DailyTasksViewModel(it) }
+    var extraQuickAddRequest by remember { mutableIntStateOf(0) }
 
     // The widget's + button: show today on "اليوم" with the quick-add field focused.
     LaunchedEffect(quickAddRequest) {
         if (quickAddRequest > 0) {
             dailyViewModel.selectToday()
+            destination = NabdaDestination.TODAY
+        }
+    }
+
+    // The tomorrow launcher shortcut: show tomorrow on "اليوم".
+    LaunchedEffect(tomorrowRequest) {
+        if (tomorrowRequest > 0) {
+            dailyViewModel.selectDay(ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, ArabicCalendarUtils.addDays(Date(), 1)))
             destination = NabdaDestination.TODAY
         }
     }
@@ -312,7 +347,7 @@ fun NabdaApp(quickAddRequest: Int = 0) {
                                 viewModel = dailyViewModel,
                                 onOpenDailyManagement = { navigate(NabdaDestination.DAILY) },
                                 onOpenSettings = { navigate(NabdaDestination.SETTINGS) },
-                                focusQuickAddRequest = quickAddRequest,
+                                focusQuickAddRequest = quickAddRequest + extraQuickAddRequest,
                                 modifier = contentModifier.statusBarsPadding()
                             )
                         }
@@ -366,6 +401,15 @@ fun NabdaApp(quickAddRequest: Int = 0) {
             }
             AzkarOverlay()
             FocusOverlay(repository)
+            FocusPickHost(
+                request = focusPickRequest,
+                repository = repository,
+                onOpenToday = {
+                    dailyViewModel.selectToday()
+                    destination = NabdaDestination.TODAY
+                },
+                onRequestQuickAdd = { extraQuickAddRequest++ }
+            )
         }
     }
 }
@@ -559,5 +603,54 @@ private fun FocusOverlay(repository: io.github.drahmedabdulrahman10_alt.nabda.da
     FocusScreen(
         task = tasks.firstOrNull { it.id == taskId },
         onClose = { FocusTimer.screenOpen.value = false }
+    )
+}
+
+/** Shows the focus task picker on shortcut tap, or prompts to add a task when today has none. */
+@Composable
+private fun FocusPickHost(
+    request: Int,
+    repository: io.github.drahmedabdulrahman10_alt.nabda.data.repository.NabdaRepository,
+    onOpenToday: () -> Unit,
+    onRequestQuickAdd: () -> Unit
+) {
+    val notifier = LocalNotifier.current
+    var open by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(request) {
+        if (request > 0) {
+            onOpenToday()
+            val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
+            val hasOpen = repository.observeTasks().first().any { it.dayId == todayId && !it.isCompleted }
+            if (hasOpen) {
+                open = true
+            } else {
+                open = false
+                notifier.show("مفيش مهام مفتوحة النهارده. أضف مهمة الأول.")
+                onRequestQuickAdd()
+            }
+        }
+    }
+
+    if (!open) return
+    val tasks by remember { repository.observeTasks() }.collectAsStateWithLifecycle(initialValue = null)
+    val loaded = tasks ?: return
+    val todayId = ArabicCalendarUtils.buildDayId(LOCAL_USER_ID, Date())
+    val openToday = remember(loaded, todayId) {
+        loaded
+            .filter { it.dayId == todayId && !it.isCompleted }
+            .sortedWith(compareBy<DailyTask>({ it.priorityEnum.sortOrder }, { it.sortKey }))
+    }
+    if (openToday.isEmpty()) {
+        LaunchedEffect(Unit) { open = false }
+        return
+    }
+    FocusPickDialog(
+        tasks = openToday,
+        onPick = { task ->
+            FocusTimer.openScreen(task.id)
+            open = false
+        },
+        onDismiss = { open = false }
     )
 }

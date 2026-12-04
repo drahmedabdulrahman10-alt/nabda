@@ -1,4 +1,8 @@
 <resources>
     <string name="app_name">نَبضة</string>
     <string name="widget_description">مهام اليوم وزر إضافة سريع</string>
+    <string name="shortcut_new_task">مهمة جديدة</string>
+    <string name="shortcut_focus">ابدأ تركيز</string>
+    <string name="shortcut_tomorrow">مهام بكرة</string>
+    <string name="share_label">مشاركة إلى نَبضة</string>
 </resources>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Long-press on the launcher icon. Each opens MainActivity with its own action. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="new_task"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_add"
+        android:shortcutShortLabel="@string/shortcut_new_task">
+        <intent
+            android:action="io.github.drahmedabdulrahman10_alt.nabda.ACTION_QUICK_ADD"
+            android:targetPackage="io.github.drahmedabdulrahman10_alt.nabda"
+            android:targetClass="io.github.drahmedabdulrahman10_alt.nabda.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="start_focus"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_focus"
+        android:shortcutShortLabel="@string/shortcut_focus">
+        <intent
+            android:action="io.github.drahmedabdulrahman10_alt.nabda.ACTION_START_FOCUS"
+            android:targetPackage="io.github.drahmedabdulrahman10_alt.nabda"
+            android:targetClass="io.github.drahmedabdulrahman10_alt.nabda.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="tomorrow"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_tomorrow"
+        android:shortcutShortLabel="@string/shortcut_tomorrow">
+        <intent
+            android:action="io.github.drahmedabdulrahman10_alt.nabda.ACTION_TOMORROW"
+            android:targetPackage="io.github.drahmedabdulrahman10_alt.nabda"
+            android:targetClass="io.github.drahmedabdulrahman10_alt.nabda.MainActivity" />
+    </shortcut>
+</shortcuts>
