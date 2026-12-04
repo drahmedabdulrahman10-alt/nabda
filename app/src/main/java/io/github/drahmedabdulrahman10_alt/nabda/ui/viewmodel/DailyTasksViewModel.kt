@@ -5,7 +5,6 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DailyTaskDayOrder
-import io.github.drahmedabdulrahman10_alt.nabda.data.model.missedDaysBefore
 import io.github.drahmedabdulrahman10_alt.nabda.data.ai.AiTaskAssistantService
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.Contact
 import io.github.drahmedabdulrahman10_alt.nabda.data.model.DEFAULT_WHATSAPP_MESSAGE
@@ -375,6 +374,8 @@ class DailyTasksViewModel(
         viewModelScope.launch { repository.restoreQuote(quote) }
     }
 
+    private val fixedStatusCache = FixedTaskStatusCache()
+
     private fun buildDailyScreenData(
         streams: TaskStreams,
         people: PeopleStreams,
@@ -404,36 +405,16 @@ class DailyTasksViewModel(
             PinnedContactStatusUi(contact = it, isCompletedOnSelectedDay = it.id in pinnedDoneIds)
         }
 
-        // Fixed daily tasks with streak and missed-day counts.
-        val completedDaysByTask = HashMap<String, HashSet<String>>()
-        for (completion in streams.fixedCompletions) {
-            completedDaysByTask.getOrPut(completion.fixedTaskId) { HashSet() }.add(completion.dayId)
-        }
+        // Fixed daily tasks with streak and missed-day counts, kept per task between updates.
+        val fixedStatus = fixedStatusCache.statuses(
+            habits = streams.fixedTasks.filter { it.isActive && it.isScheduledOn(dayDate) },
+            completions = streams.fixedCompletions,
+            dayDate = dayDate,
+            selectedDayId = selectedDayId,
+            now = now,
+            habitMissedDays = userSettings.habitMissedDays
+        )
         val cursor = Calendar.getInstance()
-        // Only the task's own weekdays count: days it does not repeat on neither break a streak
-        // nor add to the missed-days warning.
-        val fixedStatus = streams.fixedTasks.filter { it.isActive && it.isScheduledOn(dayDate) }.map { habit ->
-            val doneDays: Set<String> = completedDaysByTask[habit.id] ?: emptySet()
-            val doneOnSelected = selectedDayId in doneDays
-
-            var streak = 0
-            cursor.time = dayDate
-            if (!doneOnSelected) cursor.add(Calendar.DAY_OF_YEAR, -1)
-            for (step in 0 until 400) {
-                if (habit.isScheduledOn(cursor.time)) {
-                    if ((prefix + ArabicCalendarUtils.dateKey(cursor)) !in doneDays) break
-                    streak++
-                }
-                cursor.add(Calendar.DAY_OF_YEAR, -1)
-            }
-
-            FixedTaskStatusUi(
-                fixedTask = habit,
-                isCompletedOnSelectedDay = doneOnSelected,
-                currentStreakDays = streak,
-                isWarningActive = habit.missedDaysBefore(now, doneDays, LOCAL_USER_ID) >= userSettings.habitMissedDays
-            )
-        }
 
         val dayTasks = streams.tasks.filter { it.dayId == selectedDayId }.sortedWith(DailyTaskDayOrder)
 
